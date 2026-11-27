@@ -1,0 +1,84 @@
+name: Deploy Google Apps Script
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar build do frontend e pacote GAS
+        run: npm run build
+
+      - name: Validar secrets e preparar credenciais do clasp
+        env:
+          ID_PROJETO_GAS: ${{ secrets.ID_PROJETO_GAS }}
+          ID_VERSAOATUAL_API: ${{ secrets.ID_VERSAOATUAL_API }}
+          TOKEN_CLASPRC: ${{ secrets.TOKEN_CLASPRC }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const os = require("node:os");
+            const path = require("node:path");
+
+            const scriptId = (process.env.ID_PROJETO_GAS || "").trim();
+            const deploymentId = (process.env.ID_VERSAOATUAL_API || "").trim();
+            const rawToken = (process.env.TOKEN_CLASPRC || "").trim();
+
+            if (!scriptId) throw new Error("Secret ID_PROJETO_GAS não configurado.");
+            if (!deploymentId) throw new Error("Secret ID_VERSAOATUAL_API não configurado.");
+            if (!rawToken) throw new Error("Secret TOKEN_CLASPRC não configurado.");
+
+            let decoded = rawToken;
+            if (!rawToken.startsWith("{")) {
+              decoded = Buffer.from(rawToken, "base64").toString("utf8").trim();
+            }
+
+            let parsed;
+            try {
+              parsed = JSON.parse(decoded);
+            } catch (err) {
+              throw new Error("TOKEN_CLASPRC não é um JSON válido (nem base64 de JSON): " + err.message);
+            }
+
+            const clasprcPath = path.join(os.homedir(), ".clasprc.json");
+            fs.writeFileSync(clasprcPath, JSON.stringify(parsed, null, 2), { mode: 0o600 });
+
+            fs.writeFileSync(
+              path.join(process.cwd(), ".clasp.json"),
+              JSON.stringify({ scriptId, rootDir: "dist-gas" }, null, 2)
+            );
+
+            const isClaspV3 = Boolean(parsed.tokens && !parsed.token);
+            const claspPkg = isClaspV3 ? "@google/clasp@latest" : "@google/clasp@2.4.2";
+            fs.appendFileSync(process.env.GITHUB_ENV, "CLASP_PACKAGE=" + claspPkg + "\n");
+            console.log("Credenciais configuradas. Versão do clasp selecionada:", claspPkg);
+          '
+
+      - name: Instalar Google Clasp
+        run: npm install -g "$CLASP_PACKAGE"
+
+      - name: Enviar arquivos para o Google Apps Script
+        run: clasp push --force
+
+      - name: Fazer redeploy na versão atual da API
+        env:
+          ID_VERSAOATUAL_API: ${{ secrets.ID_VERSAOATUAL_API }}
+        run: |
+          clasp deploy --deploymentId "$ID_VERSAOATUAL_API" --description "Deploy automático #${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7})"
