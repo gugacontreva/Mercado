@@ -20,72 +20,24 @@ function executeApi_(fn) {
   }
 }
 
-function apiGetBootstrap() {
+function apiGetProducts() {
   return executeApi_(function () {
-    return getBootstrapData_();
+    return getProducts_();
   });
 }
 
-function apiAddListItem(payload) {
+function apiAddProduct(payload) {
   return executeApi_(function () {
     return withLock_(function () {
-      return addListItem_(payload);
+      return addProduct_(payload);
     });
   });
 }
 
-function apiUpdateListItem(id, payload) {
+function apiUpdateProduct(id, payload) {
   return executeApi_(function () {
     return withLock_(function () {
-      return updateListItem_(id, payload);
-    });
-  });
-}
-
-function apiDeleteListItem(id) {
-  return executeApi_(function () {
-    return withLock_(function () {
-      return deleteListItem_(id);
-    });
-  });
-}
-
-function apiClearBoughtItems() {
-  return executeApi_(function () {
-    return withLock_(function () {
-      return clearBoughtItems_();
-    });
-  });
-}
-
-function apiFinalizePurchase(payload) {
-  return executeApi_(function () {
-    return withLock_(function () {
-      return finalizePurchase_(payload);
-    });
-  });
-}
-
-function apiDeletePurchase(compraId) {
-  return executeApi_(function () {
-    return withLock_(function () {
-      return deletePurchase_(compraId);
-    });
-  });
-}
-
-function apiRepeatPurchase(compraId) {
-  return executeApi_(function () {
-    return withLock_(function () {
-      return repeatPurchase_(compraId);
-    });
-  });
-}
-
-function apiSaveProduct(payload) {
-  return executeApi_(function () {
-    return withLock_(function () {
-      return saveProduct_(payload);
+      return updateProduct_(id, payload);
     });
   });
 }
@@ -98,10 +50,10 @@ function apiDeleteProduct(id) {
   });
 }
 
-function apiUpdateSettings(payload) {
+function apiClearPurchasedFlags() {
   return executeApi_(function () {
     return withLock_(function () {
-      return updateSettings_(payload);
+      return clearPurchasedFlags_();
     });
   });
 }

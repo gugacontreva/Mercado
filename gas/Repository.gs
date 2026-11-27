@@ -1,5 +1,5 @@
 /**
- * Camada de acesso a dados (CRUD) em cima das abas do Google Sheets.
+ * Camada de acesso a dados (CRUD) na aba Produtos do Google Sheets.
  */
 
 /**
@@ -76,29 +76,12 @@ function objectToRow_(sheetName, obj) {
  * @return {Object}
  */
 function appendObject_(ss, sheetName, obj) {
-  appendObjects_(ss, sheetName, [obj]);
-  return obj;
-}
-
-/**
- * Adiciona múltiplos registros em lote (batch setValues) ao final da aba.
- * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
- * @param {string} sheetName
- * @param {Array<Object>} objs
- * @return {Array<Object>}
- */
-function appendObjects_(ss, sheetName, objs) {
-  if (!objs || objs.length === 0) {
-    return [];
-  }
   const sheet = getSheet_(ss, sheetName);
   const headers = SCHEMAS[sheetName];
-  const rows = objs.map(function (obj) {
-    return objectToRow_(sheetName, obj);
-  });
+  const row = objectToRow_(sheetName, obj);
   const startRow = Math.max(sheet.getLastRow() + 1, 2);
-  sheet.getRange(startRow, 1, rows.length, headers.length).setValues(rows);
-  return objs;
+  sheet.getRange(startRow, 1, 1, headers.length).setValues([row]);
+  return obj;
 }
 
 /**
@@ -115,7 +98,7 @@ function updateRowById_(ss, sheetName, id, updaterFn) {
   const lastRow = sheet.getLastRow();
 
   if (lastRow <= 1) {
-    throw new Error('Registro não encontrado: ' + id);
+    throw new Error('Produto não encontrado: ' + id);
   }
 
   const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
@@ -132,7 +115,47 @@ function updateRowById_(ss, sheetName, id, updaterFn) {
     }
   }
 
-  throw new Error('Registro não encontrado: ' + id);
+  throw new Error('Produto não encontrado: ' + id);
+}
+
+/**
+ * Atualiza em lote todas as linhas que satisfaçam o predicado.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
+ * @param {string} sheetName
+ * @param {function(Object): boolean} predicateFn
+ * @param {function(Object): Object} updaterFn
+ * @return {number} Quantidade de linhas atualizadas
+ */
+function updateRowsByPredicate_(ss, sheetName, predicateFn, updaterFn) {
+  const sheet = getSheet_(ss, sheetName);
+  const headers = SCHEMAS[sheetName];
+  const lastRow = sheet.getLastRow();
+
+  if (lastRow <= 1) {
+    return 0;
+  }
+
+  const range = sheet.getRange(2, 1, lastRow - 1, headers.length);
+  const values = range.getValues();
+  let updatedCount = 0;
+
+  for (let i = 0; i < values.length; i++) {
+    const obj = {};
+    for (let c = 0; c < headers.length; c++) {
+      obj[headers[c]] = values[i][c];
+    }
+    if (predicateFn(obj)) {
+      const nextObj = updaterFn(obj);
+      values[i] = objectToRow_(sheetName, nextObj);
+      updatedCount++;
+    }
+  }
+
+  if (updatedCount > 0) {
+    range.setValues(values);
+  }
+
+  return updatedCount;
 }
 
 /**
@@ -157,65 +180,4 @@ function deleteRowById_(ss, sheetName, id) {
     }
   }
   return false;
-}
-
-/**
- * Remove todas as linhas que satisfaçam o predicado, sempre em ordem decrescente.
- * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
- * @param {string} sheetName
- * @param {function(Object): boolean} predicateFn
- * @return {Array<Object>} Registros removidos
- */
-function deleteRowsByPredicate_(ss, sheetName, predicateFn) {
-  const sheet = getSheet_(ss, sheetName);
-  const headers = SCHEMAS[sheetName];
-  const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) {
-    return [];
-  }
-
-  const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
-  const rowsToDelete = [];
-  const removedObjects = [];
-
-  for (let i = 0; i < values.length; i++) {
-    const obj = {};
-    for (let c = 0; c < headers.length; c++) {
-      obj[headers[c]] = values[i][c];
-    }
-    if (predicateFn(obj)) {
-      rowsToDelete.push(i + 2);
-      removedObjects.push(obj);
-    }
-  }
-
-  for (let j = rowsToDelete.length - 1; j >= 0; j--) {
-    sheet.deleteRow(rowsToDelete[j]);
-  }
-
-  return removedObjects;
-}
-
-/**
- * Atualiza ou insere uma chave na aba Configuracoes.
- * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
- * @param {string} key
- * @param {*} value
- */
-function upsertKeyValue_(ss, key, value) {
-  const sheet = getSheet_(ss, SHEETS.CONFIGURACOES);
-  const lastRow = sheet.getLastRow();
-
-  if (lastRow > 1) {
-    const rows = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
-    for (let i = 0; i < rows.length; i++) {
-      if (String(rows[i][0]) === String(key)) {
-        sheet.getRange(i + 2, 2).setValue(value);
-        return;
-      }
-    }
-  }
-
-  const nextRow = Math.max(lastRow + 1, 2);
-  sheet.getRange(nextRow, 1, 1, 2).setValues([[key, value]]);
 }

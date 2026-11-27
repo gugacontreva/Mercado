@@ -1,13 +1,8 @@
 import type {
-  AddListItemPayload,
-  BootstrapData,
-  Configuracoes,
-  FinalizePurchasePayload,
-  FinalizePurchaseResult,
-  ItemLista,
+  AddProductPayload,
+  ClearPurchasedResult,
   Produto,
-  SaveProductPayload,
-  UpdateListItemPayload,
+  UpdateProductPayload,
 } from '../types/market';
 import { mockStore } from './mockStore';
 
@@ -50,7 +45,9 @@ function callGas<T>(functionName: string, ...args: unknown[]): Promise<T> {
         try {
           const parsed = JSON.parse(rawResponse) as ApiEnvelope<T>;
           if (!parsed.ok) {
-            reject(new Error(parsed.error || 'Erro desconhecido no servidor Apps Script.'));
+            reject(
+              new Error(parsed.error || 'Erro desconhecido no servidor Apps Script.')
+            );
             return;
           }
           resolve(parsed.data as T);
@@ -84,72 +81,30 @@ function callGas<T>(functionName: string, ...args: unknown[]): Promise<T> {
 }
 
 async function delayLocal<T>(fn: () => T): Promise<T> {
-  await new Promise((r) => setTimeout(r, 90));
+  await new Promise((r) => setTimeout(r, 80));
   return fn();
 }
 
 export const gasApi = {
-  getBootstrap(): Promise<BootstrapData> {
+  getProducts(): Promise<Produto[]> {
     if (isGasEnvironment()) {
-      return callGas<BootstrapData>('apiGetBootstrap');
+      return callGas<Produto[]>('apiGetProducts');
     }
-    return delayLocal(() => mockStore.getBootstrap());
+    return delayLocal(() => mockStore.getProducts());
   },
 
-  addListItem(payload: AddListItemPayload): Promise<ItemLista> {
+  addProduct(payload: AddProductPayload): Promise<Produto> {
     if (isGasEnvironment()) {
-      return callGas<ItemLista>('apiAddListItem', payload);
+      return callGas<Produto>('apiAddProduct', payload);
     }
-    return delayLocal(() => mockStore.addListItem(payload));
+    return delayLocal(() => mockStore.addProduct(payload));
   },
 
-  updateListItem(id: string, payload: UpdateListItemPayload): Promise<ItemLista> {
+  updateProduct(id: string, payload: UpdateProductPayload): Promise<Produto> {
     if (isGasEnvironment()) {
-      return callGas<ItemLista>('apiUpdateListItem', id, payload);
+      return callGas<Produto>('apiUpdateProduct', id, payload);
     }
-    return delayLocal(() => mockStore.updateListItem(id, payload));
-  },
-
-  deleteListItem(id: string): Promise<{ id: string; removed: boolean }> {
-    if (isGasEnvironment()) {
-      return callGas<{ id: string; removed: boolean }>('apiDeleteListItem', id);
-    }
-    return delayLocal(() => mockStore.deleteListItem(id));
-  },
-
-  clearBoughtItems(): Promise<{ removedIds: string[] }> {
-    if (isGasEnvironment()) {
-      return callGas<{ removedIds: string[] }>('apiClearBoughtItems');
-    }
-    return delayLocal(() => mockStore.clearBoughtItems());
-  },
-
-  finalizePurchase(payload: FinalizePurchasePayload): Promise<FinalizePurchaseResult> {
-    if (isGasEnvironment()) {
-      return callGas<FinalizePurchaseResult>('apiFinalizePurchase', payload);
-    }
-    return delayLocal(() => mockStore.finalizePurchase(payload));
-  },
-
-  deletePurchase(compraId: string): Promise<{ compraId: string }> {
-    if (isGasEnvironment()) {
-      return callGas<{ compraId: string }>('apiDeletePurchase', compraId);
-    }
-    return delayLocal(() => mockStore.deletePurchase(compraId));
-  },
-
-  repeatPurchase(compraId: string): Promise<ItemLista[]> {
-    if (isGasEnvironment()) {
-      return callGas<ItemLista[]>('apiRepeatPurchase', compraId);
-    }
-    return delayLocal(() => mockStore.repeatPurchase(compraId));
-  },
-
-  saveProduct(payload: SaveProductPayload): Promise<Produto> {
-    if (isGasEnvironment()) {
-      return callGas<Produto>('apiSaveProduct', payload);
-    }
-    return delayLocal(() => mockStore.saveProduct(payload));
+    return delayLocal(() => mockStore.updateProduct(id, payload));
   },
 
   deleteProduct(id: string): Promise<{ id: string; removed: boolean }> {
@@ -159,10 +114,10 @@ export const gasApi = {
     return delayLocal(() => mockStore.deleteProduct(id));
   },
 
-  updateSettings(payload: Partial<Configuracoes>): Promise<Configuracoes> {
+  clearPurchasedFlags(): Promise<ClearPurchasedResult> {
     if (isGasEnvironment()) {
-      return callGas<Configuracoes>('apiUpdateSettings', payload);
+      return callGas<ClearPurchasedResult>('apiClearPurchasedFlags');
     }
-    return delayLocal(() => mockStore.updateSettings(payload));
+    return delayLocal(() => mockStore.clearPurchasedFlags());
   },
 };

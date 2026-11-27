@@ -5,64 +5,20 @@
 const SPREADSHEET_ID = '1W5KwS3z54ISDHtXDWQfuSHtH-0GeZD2Ga54UZD_B7T0';
 
 const SHEETS = {
-  ITENS_LISTA: 'ItensLista',
-  COMPRAS: 'Compras',
-  ITENS_COMPRA: 'ItensCompra',
   PRODUTOS: 'Produtos',
-  CONFIGURACOES: 'Configuracoes',
 };
 
 const SCHEMAS = {
-  [SHEETS.ITENS_LISTA]: [
-    'id',
-    'nome',
-    'categoria',
-    'quantidade',
-    'unidade',
-    'precoEstimado',
-    'precoReal',
-    'comprado',
-    'mercado',
-    'observacao',
-    'criadoEm',
-    'atualizadoEm',
-  ],
-  [SHEETS.COMPRAS]: [
-    'id',
-    'data',
-    'mercado',
-    'totalItens',
-    'valorTotal',
-    'formaPagamento',
-    'observacao',
-    'criadoEm',
-  ],
-  [SHEETS.ITENS_COMPRA]: [
-    'id',
-    'compraId',
-    'nome',
-    'categoria',
-    'quantidade',
-    'unidade',
-    'precoUnitario',
-    'subtotal',
-  ],
   [SHEETS.PRODUTOS]: [
     'id',
     'nome',
-    'categoria',
-    'unidadePadrao',
-    'ultimoPreco',
-    'menorPreco',
-    'ultimoMercado',
-    'ultimaCompraEm',
+    'preco',
+    'mercado',
+    'precisaComprar',
+    'comprado',
+    'criadoEm',
+    'atualizadoEm',
   ],
-  [SHEETS.CONFIGURACOES]: ['chave', 'valor'],
-};
-
-const DEFAULT_SETTINGS = {
-  orcamentoMensal: 1500,
-  mercadoPadrao: '',
 };
 
 /**
@@ -74,42 +30,132 @@ function getSpreadsheet_() {
 }
 
 /**
- * Garante que todas as abas e cabeçalhos existam na planilha.
+ * Garante que a aba Produtos e seus cabeçalhos existam e migra o esquema anterior se necessário.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
  */
 function ensureSchema_(ss) {
-  Object.keys(SCHEMAS).forEach(function (sheetName) {
-    const headers = SCHEMAS[sheetName];
-    let sheet = ss.getSheetByName(sheetName);
-    let created = false;
+  const sheetName = SHEETS.PRODUTOS;
+  const targetHeaders = SCHEMAS[sheetName];
+  let sheet = ss.getSheetByName(sheetName);
 
-    if (!sheet) {
-      sheet = ss.insertSheet(sheetName);
-      created = true;
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+  }
+
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+
+  if (lastRow === 0) {
+    formatHeaderRow_(sheet, targetHeaders);
+    return;
+  }
+
+  const currentHeaders = sheet
+    .getRange(1, 1, 1, Math.max(lastCol, 1))
+    .getValues()[0]
+    .map(function (h) {
+      return String(h || '').trim();
+    });
+
+  const alreadyMatches =
+    currentHeaders.length >= targetHeaders.length &&
+    targetHeaders.every(function (h, idx) {
+      return currentHeaders[idx] === h;
+    });
+
+  if (alreadyMatches) {
+    return;
+  }
+
+  // Migração automática do esquema anterior (se existirem dados na aba Produtos)
+  if (lastRow > 1 && currentHeaders.length > 0) {
+    const oldValues = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    const headerIdx = {};
+    currentHeaders.forEach(function (h, i) {
+      if (h) headerIdx[h] = i;
+    });
+
+    const getField = function (row, candidates, fallback) {
+      for (let i = 0; i < candidates.length; i++) {
+        const idx = headerIdx[candidates[i]];
+        if (idx !== undefined && row[idx] !== '' && row[idx] !== undefined) {
+          return row[idx];
+        }
+      }
+      return fallback;
+    };
+
+    const migratedRows = [];
+    const nowIso = new Date().toISOString();
+
+    for (let r = 0; r < oldValues.length; r++) {
+      const row = oldValues[r];
+      const hasAnyValue = row.some(function (cell) {
+        return cell !== '' && cell !== null && cell !== undefined;
+      });
+      if (!hasAnyValue) continue;
+
+      const id = String(getField(row, ['id'], '') || generateId_('prod'));
+      const nome = String(getField(row, ['nome'], '')).trim();
+      if (!nome) continue;
+
+      const preco = Math.max(
+        0,
+        toNumber_(getField(row, ['preco', 'ultimoPreco'], 0), 0)
+      );
+      const mercado = String(
+        getField(row, ['mercado', 'ultimoMercado'], '')
+      ).trim();
+      const precisaComprar = toBoolean_(
+        getField(row, ['precisaComprar'], false)
+      );
+      const comprado = precisaComprar
+        ? toBoolean_(getField(row, ['comprado'], false))
+        : false;
+      const criadoEm =
+        toIsoString_(getField(row, ['criadoEm', 'ultimaCompraEm'], '')) ||
+        nowIso;
+      const atualizadoEm =
+        toIsoString_(getField(row, ['atualizadoEm'], '')) || nowIso;
+
+      migratedRows.push([
+        id,
+        nome,
+        preco,
+        mercado,
+        precisaComprar,
+        comprado,
+        criadoEm,
+        atualizadoEm,
+      ]);
     }
 
-    const lastRow = sheet.getLastRow();
-    const lastCol = sheet.getLastColumn();
-
-    if (lastRow === 0 || lastCol < headers.length) {
-      const headerRange = sheet.getRange(1, 1, 1, headers.length);
-      headerRange.setValues([headers]);
-      headerRange
-        .setFontWeight('bold')
-        .setBackground('#065f46')
-        .setFontColor('#ffffff');
-      sheet.setFrozenRows(1);
-    }
-
-    if (created && sheetName === SHEETS.CONFIGURACOES) {
+    sheet.clearContents();
+    formatHeaderRow_(sheet, targetHeaders);
+    if (migratedRows.length > 0) {
       sheet
-        .getRange(2, 1, 2, 2)
-        .setValues([
-          ['orcamentoMensal', DEFAULT_SETTINGS.orcamentoMensal],
-          ['mercadoPadrao', DEFAULT_SETTINGS.mercadoPadrao],
-        ]);
+        .getRange(2, 1, migratedRows.length, targetHeaders.length)
+        .setValues(migratedRows);
     }
-  });
+    return;
+  }
+
+  formatHeaderRow_(sheet, targetHeaders);
+}
+
+/**
+ * Escreve e formata o cabeçalho na linha 1.
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+ * @param {Array<string>} headers
+ */
+function formatHeaderRow_(sheet, headers) {
+  const headerRange = sheet.getRange(1, 1, 1, headers.length);
+  headerRange.setValues([headers]);
+  headerRange
+    .setFontWeight('bold')
+    .setBackground('#065f46')
+    .setFontColor('#ffffff');
+  sheet.setFrozenRows(1);
 }
 
 /**
@@ -133,7 +179,7 @@ function withLock_(fn) {
  * @return {string}
  */
 function generateId_(prefix) {
-  const p = prefix || 'id';
+  const p = prefix || 'prod';
   const uuid = Utilities.getUuid().slice(0, 8);
   return p + '_' + Date.now().toString(36) + '_' + uuid;
 }
@@ -151,26 +197,6 @@ function toIsoString_(val) {
     return isNaN(val.getTime()) ? '' : val.toISOString();
   }
   return String(val);
-}
-
-/**
- * Converte valor de célula de data para formato YYYY-MM-DD ou ISO.
- * @param {*} val
- * @return {string}
- */
-function toDateString_(val) {
-  if (val === null || val === undefined || val === '') {
-    return '';
-  }
-  if (Object.prototype.toString.call(val) === '[object Date]') {
-    if (isNaN(val.getTime())) return '';
-    return Utilities.formatDate(val, 'America/Sao_Paulo', 'yyyy-MM-dd');
-  }
-  const str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
-    return str.slice(0, 10);
-  }
-  return str;
 }
 
 /**
@@ -202,13 +228,4 @@ function toBoolean_(val) {
   if (typeof val === 'number') return val !== 0;
   const s = String(val || '').trim().toLowerCase();
   return s === 'true' || s === 'sim' || s === '1' || s === 'verdadeiro';
-}
-
-/**
- * Normaliza texto para comparação case-insensitive.
- * @param {string} str
- * @return {string}
- */
-function normalizeText_(str) {
-  return String(str || '').trim().toLowerCase();
 }

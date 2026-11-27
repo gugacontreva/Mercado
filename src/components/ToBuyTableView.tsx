@@ -1,0 +1,254 @@
+import { useMemo, useState } from 'react';
+import {
+  CheckCheck,
+  Edit3,
+  ShoppingCart,
+  Trash2,
+} from 'lucide-react';
+import type { Produto, TabId } from '../types/market';
+import { formatBRL } from '../utils/format';
+
+interface ToBuyTableViewProps {
+  produtos: Produto[];
+  onToggleBought: (produto: Produto) => Promise<void>;
+  onEditProduct: (produto: Produto) => void;
+  onRemoveFromToBuy: (produto: Produto) => Promise<void>;
+  onClearPurchased: () => Promise<void>;
+  onNavigate: (tab: TabId) => void;
+}
+
+export function ToBuyTableView({
+  produtos,
+  onToggleBought,
+  onEditProduct,
+  onRemoveFromToBuy,
+  onClearPurchased,
+  onNavigate,
+}: ToBuyTableViewProps) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
+
+  const toBuyItems = useMemo(
+    () => produtos.filter((p) => p.precisaComprar),
+    [produtos]
+  );
+
+  const stats = useMemo(() => {
+    let boughtCount = 0;
+    let totalEstimated = 0;
+
+    for (const item of toBuyItems) {
+      totalEstimated += item.preco;
+      if (item.comprado) boughtCount++;
+    }
+
+    return {
+      totalCount: toBuyItems.length,
+      boughtCount,
+      pendingCount: toBuyItems.length - boughtCount,
+      totalEstimated: Math.round(totalEstimated * 100) / 100,
+    };
+  }, [toBuyItems]);
+
+  const handleToggleBought = async (prod: Produto) => {
+    if (busyId) return;
+    setBusyId(prod.id);
+    try {
+      await onToggleBought(prod);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRemove = async (prod: Produto) => {
+    if (busyId) return;
+    setBusyId(prod.id);
+    try {
+      await onRemoveFromToBuy(prod);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleClearPurchased = async () => {
+    if (clearing || stats.boughtCount === 0) return;
+    setClearing(true);
+    try {
+      await onClearPurchased();
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4 pb-20 md:pb-8">
+      {/* KPIs */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Faltam pegar</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">
+            {stats.pendingCount}{' '}
+            <span className="text-sm font-medium text-slate-400">
+              / {stats.totalCount}
+            </span>
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Riscados (no carrinho)</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-700">
+            {stats.boughtCount}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-600 to-emerald-700 p-4 text-white shadow-xs">
+          <p className="text-xs font-medium text-emerald-100">Total previsto</p>
+          <p className="mt-1 text-2xl font-bold">{formatBRL(stats.totalEstimated)}</p>
+        </div>
+      </div>
+
+      {/* Cabeçalho da tabela */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-base font-bold text-slate-900">
+            Produtos que Precisam Comprar
+          </h2>
+          <p className="text-xs text-slate-500">
+            Marque o checkbox para riscar a linha toda. Encontrou um preço melhor? Clique em{' '}
+            <strong>Editar</strong> para atualizar o preço e o mercado.
+          </p>
+        </div>
+
+        {stats.boughtCount > 0 && (
+          <button
+            type="button"
+            disabled={clearing}
+            onClick={() => void handleClearPurchased()}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-50"
+          >
+            <CheckCheck className="h-4 w-4 text-emerald-400" />
+            {clearing
+              ? 'Limpando...'
+              : `Concluir itens riscados (${stats.boughtCount})`}
+          </button>
+        )}
+      </div>
+
+      {toBuyItems.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+            <ShoppingCart className="h-6 w-6" />
+          </div>
+          <h3 className="mt-3 text-sm font-semibold text-slate-900">
+            Nenhum produto marcado como &quot;Precisa comprar&quot;
+          </h3>
+          <p className="mt-1 max-w-sm text-xs text-slate-500">
+            Vá até a <strong>Lista de Compras</strong> e marque a coluna{' '}
+            <em>Precisa comprar</em> nos itens que estão faltando em casa.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('lista')}
+            className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+          >
+            Ir para Lista de Compras
+          </button>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="w-24 px-4 py-3 text-center font-semibold">
+                    Comprado
+                  </th>
+                  <th className="px-4 py-3 font-semibold">Produto</th>
+                  <th className="px-4 py-3 text-right font-semibold">Preço</th>
+                  <th className="px-4 py-3 font-semibold">Mercado</th>
+                  <th className="w-40 px-4 py-3 text-right font-semibold">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {toBuyItems.map((prod) => {
+                  const isBusy = busyId === prod.id;
+                  const struck = prod.comprado;
+
+                  return (
+                    <tr
+                      key={prod.id}
+                      className={`transition ${
+                        struck
+                          ? 'bg-emerald-50/50 text-slate-400'
+                          : 'hover:bg-slate-50/80'
+                      }`}
+                    >
+                      <td className="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={struck}
+                          disabled={isBusy}
+                          onChange={() => void handleToggleBought(prod)}
+                          aria-label={`Riscar ${prod.nome}`}
+                          className="h-5 w-5 cursor-pointer rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-50"
+                        />
+                      </td>
+
+                      <td
+                        className={`px-4 py-3 font-semibold ${
+                          struck ? 'line-through text-slate-400' : 'text-slate-900'
+                        }`}
+                      >
+                        {prod.nome}
+                      </td>
+
+                      <td
+                        className={`px-4 py-3 text-right font-semibold ${
+                          struck ? 'line-through text-slate-400' : 'text-emerald-700'
+                        }`}
+                      >
+                        {formatBRL(prod.preco)}
+                      </td>
+
+                      <td
+                        className={`px-4 py-3 ${
+                          struck ? 'line-through text-slate-400' : 'text-slate-600'
+                        }`}
+                      >
+                        {prod.mercado || '—'}
+                      </td>
+
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => onEditProduct(prod)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                            title="Atualizar para preço melhor"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleRemove(prod)}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                            title="Tirar de Precisa Comprar"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
