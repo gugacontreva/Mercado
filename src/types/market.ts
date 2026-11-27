@@ -7,6 +7,8 @@ export interface Produto {
   nome: string;
   preco: number;
   mercado: string;
+  quantidadeBase: string;
+  quantidadePrecisa: string;
   precisaComprar: boolean;
   comprado: boolean;
   criadoEm: string;
@@ -20,8 +22,10 @@ export interface AllDataResponse {
 
 export interface AddProductPayload {
   nome: string;
-  preco: number;
+  preco?: number;
   mercado: string;
+  quantidadeBase?: string;
+  quantidadePrecisa?: string;
   precisaComprar?: boolean;
 }
 
@@ -29,6 +33,8 @@ export interface UpdateProductPayload {
   nome?: string;
   preco?: number;
   mercado?: string;
+  quantidadeBase?: string;
+  quantidadePrecisa?: string;
   precisaComprar?: boolean;
   comprado?: boolean;
 }

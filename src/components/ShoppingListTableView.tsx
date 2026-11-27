@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ClipboardList,
@@ -18,9 +18,59 @@ interface ShoppingListTableViewProps {
   onGoToToBuy: () => void;
   title?: string;
   emptyHint?: string;
+  showQuantities?: boolean;
+  onUpdateQuantityPrecisa?: (
+    produto: Produto,
+    quantidadePrecisa: string
+  ) => Promise<void>;
 }
 
 type StatusFilter = 'todos' | 'marcados' | 'nao-marcados';
+
+interface InlineQuantityInputProps {
+  value: string;
+  disabled: boolean;
+  onCommit: (nextValue: string) => void;
+}
+
+function InlineQuantityInput({
+  value,
+  disabled,
+  onCommit,
+}: InlineQuantityInputProps) {
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    if (trimmed !== value) {
+      onCommit(trimmed);
+    } else {
+      setDraft(value);
+    }
+  };
+
+  return (
+    <input
+      type="text"
+      value={draft}
+      disabled={disabled}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      placeholder="—"
+      aria-label="Quantidade que precisa"
+      className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-center text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+    />
+  );
+}
 
 export function ShoppingListTableView({
   produtos,
@@ -30,6 +80,8 @@ export function ShoppingListTableView({
   onGoToToBuy,
   title = 'Lista de Compras',
   emptyHint = 'Acesse a aba Produtos para cadastrar o item, o preço e o mercado da última compra.',
+  showQuantities = false,
+  onUpdateQuantityPrecisa,
 }: ShoppingListTableViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
@@ -155,6 +207,16 @@ export function ShoppingListTableView({
                     Precisa comprar
                   </th>
                   <th className="px-4 py-3 font-semibold">Produto</th>
+                  {showQuantities && (
+                    <>
+                      <th className="px-4 py-3 text-center font-semibold">
+                        Qtd. Base
+                      </th>
+                      <th className="px-4 py-3 text-center font-semibold">
+                        Qtd. Precisa
+                      </th>
+                    </>
+                  )}
                   <th className="px-4 py-3 text-right font-semibold">
                     Último preço
                   </th>
@@ -187,8 +249,30 @@ export function ShoppingListTableView({
                       <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
                         {prod.nome}
                       </td>
+                      {showQuantities && (
+                        <>
+                          <td className="px-4 py-3 text-center text-slate-600 dark:text-slate-300">
+                            {prod.quantidadeBase || '—'}
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            {onUpdateQuantityPrecisa ? (
+                              <InlineQuantityInput
+                                value={prod.quantidadePrecisa}
+                                disabled={isBusy}
+                                onCommit={(nextVal) =>
+                                  void onUpdateQuantityPrecisa(prod, nextVal)
+                                }
+                              />
+                            ) : (
+                              <span className="text-slate-600 dark:text-slate-300">
+                                {prod.quantidadePrecisa || '—'}
+                              </span>
+                            )}
+                          </td>
+                        </>
+                      )}
                       <td className="px-4 py-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">
-                        {formatBRL(prod.preco)}
+                        {prod.preco > 0 ? formatBRL(prod.preco) : '—'}
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                         {prod.mercado || '—'}

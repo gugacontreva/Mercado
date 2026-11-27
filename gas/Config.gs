@@ -20,9 +20,22 @@ const PRODUCT_COLUMNS = [
   'atualizadoEm',
 ];
 
+const COTA_CAFE_COLUMNS = [
+  'id',
+  'nome',
+  'preco',
+  'mercado',
+  'quantidadeBase',
+  'quantidadePrecisa',
+  'precisaComprar',
+  'comprado',
+  'criadoEm',
+  'atualizadoEm',
+];
+
 const SCHEMAS = {
   [SHEETS.PRODUTOS]: PRODUCT_COLUMNS,
-  [SHEETS.COTA_CAFE]: PRODUCT_COLUMNS,
+  [SHEETS.COTA_CAFE]: COTA_CAFE_COLUMNS,
 };
 
 /**
@@ -44,7 +57,7 @@ function getSpreadsheet_() {
 
 /**
  * Garante que todas as abas (Produtos e CotaCafe) e seus cabeçalhos existam.
- * Migra o esquema anterior da aba Produtos se necessário.
+ * Migra automaticamente esquemas anteriores preservando os dados.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
  */
 function ensureSchema_(ss) {
@@ -91,7 +104,7 @@ function ensureSheetSchema_(ss, sheetName, targetHeaders) {
     return;
   }
 
-  // Migração automática do esquema anterior (se existirem dados na aba)
+  // Migração automática do esquema anterior preservando os dados existentes
   if (lastRow > 1 && currentHeaders.length > 0) {
     const oldValues = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
     const headerIdx = {};
@@ -130,6 +143,12 @@ function ensureSheetSchema_(ss, sheetName, targetHeaders) {
       const mercado = String(
         getField(row, ['mercado', 'ultimoMercado'], '')
       ).trim();
+      const quantidadeBase = String(
+        getField(row, ['quantidadeBase'], '')
+      ).trim();
+      const quantidadePrecisa = String(
+        getField(row, ['quantidadePrecisa'], '')
+      ).trim();
       const precisaComprar = toBoolean_(
         getField(row, ['precisaComprar'], false)
       );
@@ -142,16 +161,24 @@ function ensureSheetSchema_(ss, sheetName, targetHeaders) {
       const atualizadoEm =
         toIsoString_(getField(row, ['atualizadoEm'], '')) || nowIso;
 
-      migratedRows.push([
-        id,
-        nome,
-        preco,
-        mercado,
-        precisaComprar,
-        comprado,
-        criadoEm,
-        atualizadoEm,
-      ]);
+      const recordMap = {
+        id: id,
+        nome: nome,
+        preco: preco,
+        mercado: mercado,
+        quantidadeBase: quantidadeBase,
+        quantidadePrecisa: quantidadePrecisa,
+        precisaComprar: precisaComprar,
+        comprado: comprado,
+        criadoEm: criadoEm,
+        atualizadoEm: atualizadoEm,
+      };
+
+      migratedRows.push(
+        targetHeaders.map(function (colName) {
+          return recordMap[colName] !== undefined ? recordMap[colName] : '';
+        })
+      );
     }
 
     sheet.clearContents();

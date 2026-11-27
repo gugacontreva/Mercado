@@ -16,6 +16,10 @@ interface CotaCafeViewProps {
   onAddProduct: (payload: AddProductPayload) => Promise<boolean>;
   onToggleNeedsBuy: (produto: Produto) => Promise<void>;
   onToggleBought: (produto: Produto) => Promise<void>;
+  onUpdateQuantityPrecisa: (
+    produto: Produto,
+    quantidadePrecisa: string
+  ) => Promise<void>;
   onEditProduct: (produto: Produto) => void;
   onRequestDeleteProduct: (produto: Produto) => void;
   onRequestRemoveFromToBuy: (produto: Produto) => void;
@@ -28,6 +32,7 @@ export function CotaCafeView({
   onAddProduct,
   onToggleNeedsBuy,
   onToggleBought,
+  onUpdateQuantityPrecisa,
   onEditProduct,
   onRequestDeleteProduct,
   onRequestRemoveFromToBuy,
@@ -74,7 +79,7 @@ export function CotaCafeView({
               Cota do Café
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Controle separado para itens do café com as mesmas funções do mercado
+              Controle separado para itens do café com quantidade base e quantidade que precisa
             </p>
           </div>
         </div>
@@ -122,9 +127,10 @@ export function CotaCafeView({
           onGoToList={() => setSubTab('lista')}
           onGoToToBuy={() => setSubTab('precisa-comprar')}
           title="Cadastrar Item — Cota do Café"
-          subtitle="Informe o item do café, o preço e o mercado da última compra"
+          subtitle="Informe o item do café, preço (opcional), mercado e quantidades (opcionais)"
           productPlaceholder="Ex: Café em Pó (500g), Açúcar, Filtro 103, Leite, Biscoito..."
           listLabel="Lista da Cota do Café"
+          showQuantities
         />
       )}
 
@@ -137,6 +143,8 @@ export function CotaCafeView({
           onGoToToBuy={() => setSubTab('precisa-comprar')}
           title="Lista de Compras — Cota do Café"
           emptyHint="Acesse a sub-aba Produtos da Cota do Café para cadastrar os itens."
+          showQuantities
+          onUpdateQuantityPrecisa={onUpdateQuantityPrecisa}
         />
       )}
 
@@ -149,6 +157,7 @@ export function CotaCafeView({
           onClearPurchased={onClearPurchased}
           onGoToList={() => setSubTab('lista')}
           title="Precisa Comprar — Cota do Café"
+          showQuantities
         />
       )}
     </div>

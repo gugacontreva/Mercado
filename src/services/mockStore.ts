@@ -27,6 +27,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
         nome: 'Café Torrado e Moído (500g)',
         preco: 22.9,
         mercado: 'Carrefour',
+        quantidadeBase: '4',
+        quantidadePrecisa: '2',
         precisaComprar: true,
         comprado: false,
         criadoEm: now,
@@ -37,6 +39,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
         nome: 'Açúcar Refinado (1kg)',
         preco: 4.99,
         mercado: 'Atacadão',
+        quantidadeBase: '3',
+        quantidadePrecisa: '1',
         precisaComprar: true,
         comprado: false,
         criadoEm: now,
@@ -47,6 +51,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
         nome: 'Filtro de Papel nº 103 (30un)',
         preco: 6.49,
         mercado: 'Assaí',
+        quantidadeBase: '2',
+        quantidadePrecisa: '',
         precisaComprar: false,
         comprado: false,
         criadoEm: now,
@@ -57,6 +63,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
         nome: 'Leite Integral (1L)',
         preco: 4.89,
         mercado: 'Carrefour',
+        quantidadeBase: '6',
+        quantidadePrecisa: '',
         precisaComprar: false,
         comprado: false,
         criadoEm: now,
@@ -67,6 +75,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
         nome: 'Biscoito Cream Cracker',
         preco: 5.79,
         mercado: 'Atacadão',
+        quantidadeBase: '4',
+        quantidadePrecisa: '',
         precisaComprar: false,
         comprado: false,
         criadoEm: now,
@@ -81,6 +91,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
       nome: 'Arroz Tipo 1 (5kg)',
       preco: 29.9,
       mercado: 'Atacadão',
+      quantidadeBase: '',
+      quantidadePrecisa: '',
       precisaComprar: true,
       comprado: false,
       criadoEm: now,
@@ -91,6 +103,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
       nome: 'Feijão Carioca (1kg)',
       preco: 8.49,
       mercado: 'Atacadão',
+      quantidadeBase: '',
+      quantidadePrecisa: '',
       precisaComprar: true,
       comprado: false,
       criadoEm: now,
@@ -101,6 +115,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
       nome: 'Leite Integral (1L)',
       preco: 4.89,
       mercado: 'Carrefour',
+      quantidadeBase: '',
+      quantidadePrecisa: '',
       precisaComprar: true,
       comprado: true,
       criadoEm: now,
@@ -111,6 +127,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
       nome: 'Peito de Frango (1kg)',
       preco: 21.9,
       mercado: 'Assaí',
+      quantidadeBase: '',
+      quantidadePrecisa: '',
       precisaComprar: false,
       comprado: false,
       criadoEm: now,
@@ -121,6 +139,8 @@ function createSeedProducts(scope: DataScope): Produto[] {
       nome: 'Detergente Líquido',
       preco: 2.79,
       mercado: 'Assaí',
+      quantidadeBase: '',
+      quantidadePrecisa: '',
       precisaComprar: false,
       comprado: false,
       criadoEm: now,
@@ -129,14 +149,31 @@ function createSeedProducts(scope: DataScope): Produto[] {
   ].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
+function normalizeLocalProduct(p: Partial<Produto>): Produto {
+  return {
+    id: String(p.id || ''),
+    nome: String(p.nome || '').trim(),
+    preco: Math.max(0, Math.round((Number(p.preco) || 0) * 100) / 100),
+    mercado: String(p.mercado || '').trim(),
+    quantidadeBase: String(p.quantidadeBase || '').trim(),
+    quantidadePrecisa: String(p.quantidadePrecisa || '').trim(),
+    precisaComprar: Boolean(p.precisaComprar),
+    comprado: p.precisaComprar ? Boolean(p.comprado) : false,
+    criadoEm: String(p.criadoEm || ''),
+    atualizadoEm: String(p.atualizadoEm || ''),
+  };
+}
+
 function loadProducts(scope: DataScope): Produto[] {
   const key = STORAGE_KEYS[scope];
   try {
     const raw = localStorage.getItem(key);
     if (raw) {
-      const parsed = JSON.parse(raw) as Produto[];
+      const parsed = JSON.parse(raw) as Partial<Produto>[];
       if (Array.isArray(parsed)) {
-        return parsed.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+        return parsed
+          .map(normalizeLocalProduct)
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
       }
     }
   } catch {
@@ -176,8 +213,10 @@ export const mockStore = {
     const created: Produto = {
       id: genId(scope),
       nome,
-      preco: Math.max(0, Math.round((payload.preco || 0) * 100) / 100),
+      preco: Math.max(0, Math.round((payload.preco ?? 0) * 100) / 100),
       mercado: (payload.mercado || '').trim(),
+      quantidadeBase: (payload.quantidadeBase || '').trim(),
+      quantidadePrecisa: (payload.quantidadePrecisa || '').trim(),
       precisaComprar: Boolean(payload.precisaComprar),
       comprado: false,
       criadoEm: now,
@@ -223,6 +262,14 @@ export const mockStore = {
           : cur.preco,
       mercado:
         payload.mercado !== undefined ? payload.mercado.trim() : cur.mercado,
+      quantidadeBase:
+        payload.quantidadeBase !== undefined
+          ? payload.quantidadeBase.trim()
+          : cur.quantidadeBase,
+      quantidadePrecisa:
+        payload.quantidadePrecisa !== undefined
+          ? payload.quantidadePrecisa.trim()
+          : cur.quantidadePrecisa,
       precisaComprar: nextPrecisaComprar,
       comprado: nextComprado,
       atualizadoEm: new Date().toISOString(),

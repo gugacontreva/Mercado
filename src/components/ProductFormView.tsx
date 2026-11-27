@@ -20,6 +20,7 @@ interface ProductFormViewProps {
   subtitle?: string;
   productPlaceholder?: string;
   listLabel?: string;
+  showQuantities?: boolean;
 }
 
 export function ProductFormView({
@@ -30,13 +31,16 @@ export function ProductFormView({
   onGoToList,
   onGoToToBuy,
   title = 'Cadastrar Produto',
-  subtitle = 'Informe o nome do produto, o preço e o mercado da última compra',
+  subtitle = 'Informe o nome do produto, o preço (opcional) e o mercado da última compra',
   productPlaceholder = 'Ex: Arroz Tipo 1 (5kg), Leite Integral, Sabonete...',
   listLabel = 'Lista de Compras',
+  showQuantities = false,
 }: ProductFormViewProps) {
   const [nome, setNome] = useState('');
   const [preco, setPreco] = useState('');
   const [mercado, setMercado] = useState('');
+  const [quantidadeBase, setQuantidadeBase] = useState('');
+  const [quantidadePrecisa, setQuantidadePrecisa] = useState('');
   const [precisaComprar, setPrecisaComprar] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -50,12 +54,16 @@ export function ProductFormView({
         nome: nome.trim(),
         preco: parseDecimalInput(preco),
         mercado: mercado.trim(),
+        quantidadeBase: showQuantities ? quantidadeBase.trim() : '',
+        quantidadePrecisa: showQuantities ? quantidadePrecisa.trim() : '',
         precisaComprar,
       });
       if (ok) {
         setNome('');
         setPreco('');
         setMercado('');
+        setQuantidadeBase('');
+        setQuantidadePrecisa('');
         setPrecisaComprar(false);
       }
     } finally {
@@ -96,7 +104,8 @@ export function ProductFormView({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                Preço da última compra (R$) *
+                Preço da última compra (R$){' '}
+                <span className="font-normal lowercase text-slate-400">(opcional)</span>
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
@@ -105,7 +114,6 @@ export function ProductFormView({
                 <input
                   type="text"
                   inputMode="decimal"
-                  required
                   value={preco}
                   onChange={(e) => setPreco(e.target.value)}
                   placeholder="0,00"
@@ -137,6 +145,38 @@ export function ProductFormView({
               </div>
             </div>
           </div>
+
+          {showQuantities && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Quantidade base{' '}
+                  <span className="font-normal lowercase text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={quantidadeBase}
+                  onChange={(e) => setQuantidadeBase(e.target.value)}
+                  placeholder="Ex: 5, 4 pct, 2 kg..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Quantidade que precisa{' '}
+                  <span className="font-normal lowercase text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={quantidadePrecisa}
+                  onChange={(e) => setQuantidadePrecisa(e.target.value)}
+                  placeholder="Ex: 2, 1 pct..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                />
+              </div>
+            </div>
+          )}
 
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 transition hover:bg-slate-100/70 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-800">
             <input

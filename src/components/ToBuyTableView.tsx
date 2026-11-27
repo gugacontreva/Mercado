@@ -6,7 +6,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Produto } from '../types/market';
-import { formatBRL } from '../utils/format';
+import { formatBRL, parseDecimalInput } from '../utils/format';
 
 interface ToBuyTableViewProps {
   produtos: Produto[];
@@ -16,6 +16,7 @@ interface ToBuyTableViewProps {
   onClearPurchased: () => Promise<void>;
   onGoToList: () => void;
   title?: string;
+  showQuantities?: boolean;
 }
 
 export function ToBuyTableView({
@@ -26,6 +27,7 @@ export function ToBuyTableView({
   onClearPurchased,
   onGoToList,
   title = 'Produtos que Precisam Comprar',
+  showQuantities = false,
 }: ToBuyTableViewProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -40,7 +42,11 @@ export function ToBuyTableView({
     let totalEstimated = 0;
 
     for (const item of toBuyItems) {
-      totalEstimated += item.preco;
+      const qtyMultiplier =
+        showQuantities && item.quantidadePrecisa
+          ? parseDecimalInput(item.quantidadePrecisa) || 1
+          : 1;
+      totalEstimated += item.preco * qtyMultiplier;
       if (item.comprado) boughtCount++;
     }
 
@@ -50,7 +56,7 @@ export function ToBuyTableView({
       pendingCount: toBuyItems.length - boughtCount,
       totalEstimated: Math.round(totalEstimated * 100) / 100,
     };
-  }, [toBuyItems]);
+  }, [toBuyItems, showQuantities]);
 
   const handleToggleBought = async (prod: Produto) => {
     if (busyId) return;
@@ -160,6 +166,16 @@ export function ToBuyTableView({
                     Comprado
                   </th>
                   <th className="px-4 py-3 font-semibold">Produto</th>
+                  {showQuantities && (
+                    <>
+                      <th className="px-4 py-3 text-center font-semibold">
+                        Qtd. Base
+                      </th>
+                      <th className="px-4 py-3 text-center font-semibold">
+                        Qtd. Precisa
+                      </th>
+                    </>
+                  )}
                   <th className="px-4 py-3 text-right font-semibold">Preço</th>
                   <th className="px-4 py-3 font-semibold">Mercado</th>
                   <th className="w-40 px-4 py-3 text-right font-semibold">Ações</th>
@@ -200,6 +216,29 @@ export function ToBuyTableView({
                         {prod.nome}
                       </td>
 
+                      {showQuantities && (
+                        <>
+                          <td
+                            className={`px-4 py-3 text-center ${
+                              struck
+                                ? 'line-through text-slate-400 dark:text-slate-500'
+                                : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {prod.quantidadeBase || '—'}
+                          </td>
+                          <td
+                            className={`px-4 py-3 text-center font-medium ${
+                              struck
+                                ? 'line-through text-slate-400 dark:text-slate-500'
+                                : 'text-slate-800 dark:text-slate-200'
+                            }`}
+                          >
+                            {prod.quantidadePrecisa || '—'}
+                          </td>
+                        </>
+                      )}
+
                       <td
                         className={`px-4 py-3 text-right font-semibold ${
                           struck
@@ -207,7 +246,7 @@ export function ToBuyTableView({
                             : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
-                        {formatBRL(prod.preco)}
+                        {prod.preco > 0 ? formatBRL(prod.preco) : '—'}
                       </td>
 
                       <td

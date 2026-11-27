@@ -152,10 +152,12 @@ export default function App() {
       setList((prev) =>
         [...prev, created].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
       );
+      const priceSummary =
+        created.preco > 0 ? formatBRL(created.preco) : 'Sem preço';
       showAlert(
         'success',
         'Produto cadastrado',
-        `"${created.nome}" (${formatBRL(created.preco)}${
+        `"${created.nome}" (${priceSummary}${
           created.mercado ? ` - ${created.mercado}` : ''
         }) foi incluído com sucesso${
           created.precisaComprar ? ' e marcado em "Precisa Comprar".' : '.'
@@ -232,6 +234,39 @@ export default function App() {
     }
   };
 
+  const handleUpdateQuantityPrecisa = async (
+    prod: Produto,
+    quantidadePrecisa: string,
+    scope: DataScope
+  ) => {
+    const { list, setList } = getStatePair(scope);
+    const previous = list;
+
+    setList((prev) =>
+      prev.map((p) =>
+        p.id === prod.id ? { ...p, quantidadePrecisa } : p
+      )
+    );
+
+    try {
+      const updated = await gasApi.updateProduct(
+        prod.id,
+        { quantidadePrecisa },
+        scope
+      );
+      setList((prev) => prev.map((p) => (p.id === prod.id ? updated : p)));
+    } catch (err) {
+      setList(previous);
+      showAlert(
+        'error',
+        'Erro ao atualizar quantidade',
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível atualizar a quantidade que precisa.'
+      );
+    }
+  };
+
   const handleSaveEdit = async (id: string, payload: UpdateProductPayload) => {
     if (!editingTarget) return;
     const { scope } = editingTarget;
@@ -244,12 +279,14 @@ export default function App() {
           .map((p) => (p.id === id ? updated : p))
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
       );
+      const priceSummary =
+        updated.preco > 0 ? formatBRL(updated.preco) : 'Sem preço';
       showAlert(
         'success',
         'Produto atualizado',
-        `"${updated.nome}" atualizado para ${formatBRL(updated.preco)}${
-          updated.mercado ? ` em ${updated.mercado}` : ''
-        }.`
+        `"${updated.nome}" atualizado (${priceSummary}${
+          updated.mercado ? ` - ${updated.mercado}` : ''
+        }).`
       );
     } catch (err) {
       showAlert(
@@ -434,6 +471,9 @@ export default function App() {
                 onAddProduct={(payload) => handleAddProduct(payload, 'cafe')}
                 onToggleNeedsBuy={(prod) => handleToggleNeedsBuy(prod, 'cafe')}
                 onToggleBought={(prod) => handleToggleBought(prod, 'cafe')}
+                onUpdateQuantityPrecisa={(prod, qty) =>
+                  handleUpdateQuantityPrecisa(prod, qty, 'cafe')
+                }
                 onEditProduct={(produto) =>
                   setEditingTarget({ produto, scope: 'cafe' })
                 }
@@ -455,6 +495,7 @@ export default function App() {
       <EditProductModal
         produto={editingTarget?.produto ?? null}
         knownMarkets={knownMarkets}
+        showQuantities={editingTarget?.scope === 'cafe'}
         onClose={() => setEditingTarget(null)}
         onSave={handleSaveEdit}
       />

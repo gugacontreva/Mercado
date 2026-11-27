@@ -11,6 +11,8 @@ function normalizeProduct_(raw) {
     nome: String(raw.nome || '').trim(),
     preco: Math.max(0, Math.round(toNumber_(raw.preco, 0) * 100) / 100),
     mercado: String(raw.mercado || '').trim(),
+    quantidadeBase: String(raw.quantidadeBase || '').trim(),
+    quantidadePrecisa: String(raw.quantidadePrecisa || '').trim(),
     precisaComprar: precisaComprar,
     comprado: comprado,
     criadoEm: toIsoString_(raw.criadoEm),
@@ -55,7 +57,7 @@ function getProducts_(scope) {
 }
 
 /**
- * Cadastra um novo produto com preço e mercado da última compra.
+ * Cadastra um novo produto com preço (opcional) e mercado da última compra.
  * @param {Object} payload
  * @param {string=} scope
  * @return {Object}
@@ -74,8 +76,10 @@ function addProduct_(payload, scope) {
   const product = normalizeProduct_({
     id: generateId_(scope === 'cafe' ? 'cafe' : 'prod'),
     nome: nome,
-    preco: payload ? payload.preco : 0,
+    preco: payload && payload.preco !== undefined ? payload.preco : 0,
     mercado: (payload && payload.mercado) || '',
+    quantidadeBase: (payload && payload.quantidadeBase) || '',
+    quantidadePrecisa: (payload && payload.quantidadePrecisa) || '',
     precisaComprar: precisaComprar,
     comprado: false,
     criadoEm: now,
@@ -87,7 +91,7 @@ function addProduct_(payload, scope) {
 }
 
 /**
- * Atualiza parcialmente um produto (preço, mercado, nome, precisaComprar, comprado).
+ * Atualiza parcialmente um produto (preço, mercado, nome, quantidades, flags).
  * @param {string} id
  * @param {Object} payload
  * @param {string=} scope
@@ -138,6 +142,14 @@ function updateProduct_(id, payload, scope) {
         payload && payload.mercado !== undefined
           ? String(payload.mercado).trim()
           : current.mercado,
+      quantidadeBase:
+        payload && payload.quantidadeBase !== undefined
+          ? String(payload.quantidadeBase).trim()
+          : current.quantidadeBase,
+      quantidadePrecisa:
+        payload && payload.quantidadePrecisa !== undefined
+          ? String(payload.quantidadePrecisa).trim()
+          : current.quantidadePrecisa,
       precisaComprar: nextPrecisaComprar,
       comprado: nextComprado,
       criadoEm: current.criadoEm || now,
@@ -188,6 +200,8 @@ function clearPurchasedFlags_(scope) {
         nome: current.nome,
         preco: current.preco,
         mercado: current.mercado,
+        quantidadeBase: current.quantidadeBase,
+        quantidadePrecisa: current.quantidadePrecisa,
         precisaComprar: false,
         comprado: false,
         criadoEm: current.criadoEm || now,

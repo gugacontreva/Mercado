@@ -6,6 +6,7 @@ import { formatBRL, parseDecimalInput } from '../utils/format';
 interface EditProductModalProps {
   produto: Produto | null;
   knownMarkets: string[];
+  showQuantities?: boolean;
   onClose: () => void;
   onSave: (id: string, payload: UpdateProductPayload) => Promise<void>;
 }
@@ -13,12 +14,15 @@ interface EditProductModalProps {
 export function EditProductModal({
   produto,
   knownMarkets,
+  showQuantities = false,
   onClose,
   onSave,
 }: EditProductModalProps) {
   const [nome, setNome] = useState('');
   const [preco, setPreco] = useState('');
   const [mercado, setMercado] = useState('');
+  const [quantidadeBase, setQuantidadeBase] = useState('');
+  const [quantidadePrecisa, setQuantidadePrecisa] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -26,6 +30,8 @@ export function EditProductModal({
     setNome(produto.nome);
     setPreco(produto.preco > 0 ? produto.preco.toFixed(2).replace('.', ',') : '');
     setMercado(produto.mercado);
+    setQuantidadeBase(produto.quantidadeBase || '');
+    setQuantidadePrecisa(produto.quantidadePrecisa || '');
   }, [produto]);
 
   if (!produto) return null;
@@ -35,11 +41,16 @@ export function EditProductModal({
     if (!nome.trim() || submitting) return;
     setSubmitting(true);
     try {
-      await onSave(produto.id, {
+      const payload: UpdateProductPayload = {
         nome: nome.trim(),
         preco: parseDecimalInput(preco),
         mercado: mercado.trim(),
-      });
+      };
+      if (showQuantities) {
+        payload.quantidadeBase = quantidadeBase.trim();
+        payload.quantidadePrecisa = quantidadePrecisa.trim();
+      }
+      await onSave(produto.id, payload);
       onClose();
     } finally {
       setSubmitting(false);
@@ -79,7 +90,10 @@ export function EditProductModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
           <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
-            Registro anterior: <strong>{formatBRL(produto.preco)}</strong>
+            Registro anterior:{' '}
+            <strong>
+              {produto.preco > 0 ? formatBRL(produto.preco) : 'Sem preço cadastrado'}
+            </strong>
             {produto.mercado ? ` em ${produto.mercado}` : ''}
           </div>
 
@@ -98,7 +112,8 @@ export function EditProductModal({
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-              Novo preço (R$) *
+              Preço (R$){' '}
+              <span className="font-normal lowercase text-slate-400">(opcional)</span>
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
@@ -107,7 +122,6 @@ export function EditProductModal({
               <input
                 type="text"
                 inputMode="decimal"
-                required
                 autoFocus
                 value={preco}
                 onChange={(e) => setPreco(e.target.value)}
@@ -138,6 +152,37 @@ export function EditProductModal({
               </datalist>
             </div>
           </div>
+
+          {showQuantities && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Qtd. base{' '}
+                  <span className="font-normal lowercase text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={quantidadeBase}
+                  onChange={(e) => setQuantidadeBase(e.target.value)}
+                  placeholder="Ex: 5"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  Qtd. precisa{' '}
+                  <span className="font-normal lowercase text-slate-400">(opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={quantidadePrecisa}
+                  onChange={(e) => setQuantidadePrecisa(e.target.value)}
+                  placeholder="Ex: 2"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
             <button
