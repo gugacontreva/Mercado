@@ -14,6 +14,7 @@ const PRODUCT_COLUMNS = [
   'nome',
   'preco',
   'mercado',
+  'quantidadeComprada',
   'precisaComprar',
   'comprado',
   'criadoEm',
@@ -27,6 +28,7 @@ const COTA_CAFE_COLUMNS = [
   'mercado',
   'quantidadeBase',
   'quantidadePrecisa',
+  'quantidadeComprada',
   'precisaComprar',
   'comprado',
   'criadoEm',
@@ -149,6 +151,10 @@ function ensureSheetSchema_(ss, sheetName, targetHeaders) {
       const quantidadePrecisa = String(
         getField(row, ['quantidadePrecisa'], '')
       ).trim();
+      const quantidadeComprada = toQuantity_(
+        getField(row, ['quantidadeComprada'], 1),
+        1
+      );
       const precisaComprar = toBoolean_(
         getField(row, ['precisaComprar'], false)
       );
@@ -168,6 +174,7 @@ function ensureSheetSchema_(ss, sheetName, targetHeaders) {
         mercado: mercado,
         quantidadeBase: quantidadeBase,
         quantidadePrecisa: quantidadePrecisa,
+        quantidadeComprada: quantidadeComprada,
         precisaComprar: precisaComprar,
         comprado: comprado,
         criadoEm: criadoEm,
@@ -236,6 +243,20 @@ function generateId_(prefix) {
 }
 
 /**
+ * Normaliza o nome do produto para evitar duplicidades (ignora acentos, maiúsculas e espaços extras).
+ * @param {string} str
+ * @return {string}
+ */
+function normalizeNameKey_(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Converte valores (Date, string, etc.) para string ISO segura para JSON.
  * @param {*} val
  * @return {string}
@@ -267,6 +288,20 @@ function toNumber_(val, fallback) {
   const normalized = String(val).trim().replace(',', '.');
   const parsed = Number(normalized);
   return isFinite(parsed) ? parsed : fb;
+}
+
+/**
+ * Converte quantidade comprada (>= 0) mantendo fallback quando vazio.
+ * @param {*} val
+ * @param {number} fallback
+ * @return {number}
+ */
+function toQuantity_(val, fallback) {
+  const fb = typeof fallback === 'number' ? fallback : 1;
+  if (val === null || val === undefined || val === '') {
+    return fb;
+  }
+  return Math.max(0, Math.round(toNumber_(val, fb) * 100) / 100);
 }
 
 /**

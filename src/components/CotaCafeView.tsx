@@ -20,6 +20,10 @@ interface CotaCafeViewProps {
     produto: Produto,
     quantidadePrecisa: string
   ) => Promise<void>;
+  onUpdateQuantityBought: (
+    produto: Produto,
+    quantidadeComprada: number
+  ) => Promise<void>;
   onEditProduct: (produto: Produto) => void;
   onRequestDeleteProduct: (produto: Produto) => void;
   onRequestRemoveFromToBuy: (produto: Produto) => void;
@@ -33,6 +37,7 @@ export function CotaCafeView({
   onToggleNeedsBuy,
   onToggleBought,
   onUpdateQuantityPrecisa,
+  onUpdateQuantityBought,
   onEditProduct,
   onRequestDeleteProduct,
   onRequestRemoveFromToBuy,
@@ -79,7 +84,7 @@ export function CotaCafeView({
               Cota do Café
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Controle separado para itens do café com quantidade base e quantidade que precisa
+              Controle separado para itens do café com quantidade base, precisa e comprada
             </p>
           </div>
         </div>
@@ -127,7 +132,7 @@ export function CotaCafeView({
           onGoToList={() => setSubTab('lista')}
           onGoToToBuy={() => setSubTab('precisa-comprar')}
           title="Cadastrar Item — Cota do Café"
-          subtitle="Informe o item do café, preço (opcional), mercado e quantidades (opcionais)"
+          subtitle="Informe o item do café; preço, mercado e quantidades são opcionais"
           productPlaceholder="Ex: Café em Pó (500g), Açúcar, Filtro 103, Leite, Biscoito..."
           listLabel="Lista da Cota do Café"
           showQuantities
@@ -152,6 +157,7 @@ export function CotaCafeView({
         <ToBuyTableView
           produtos={produtos}
           onToggleBought={onToggleBought}
+          onUpdateQuantityBought={onUpdateQuantityBought}
           onEditProduct={onEditProduct}
           onRequestRemoveFromToBuy={onRequestRemoveFromToBuy}
           onClearPurchased={onClearPurchased}

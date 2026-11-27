@@ -3,9 +3,19 @@ const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   currency: 'BRL',
 });
 
+const quantityFormatter = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
 export function formatBRL(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
   return currencyFormatter.format(safe);
+}
+
+export function formatQuantity(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  return quantityFormatter.format(safe);
 }
 
 export function parseDecimalInput(raw: string): number {
@@ -25,6 +35,15 @@ export function parseDecimalInput(raw: string): number {
 
   const parsed = Number(normalized);
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : 0;
+}
+
+export function normalizeProductNameKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function formatDateBR(isoOrYmd: string): string {

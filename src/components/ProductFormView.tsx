@@ -31,7 +31,7 @@ export function ProductFormView({
   onGoToList,
   onGoToToBuy,
   title = 'Cadastrar Produto',
-  subtitle = 'Informe o nome do produto, o preço (opcional) e o mercado da última compra',
+  subtitle = 'Informe o nome do produto; preço e mercado são opcionais',
   productPlaceholder = 'Ex: Arroz Tipo 1 (5kg), Leite Integral, Sabonete...',
   listLabel = 'Lista de Compras',
   showQuantities = false,
@@ -124,13 +124,13 @@ export function ProductFormView({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                Mercado da última compra *
+                Mercado da última compra{' '}
+                <span className="font-normal lowercase text-slate-400">(opcional)</span>
               </label>
               <div className="relative">
                 <Store className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  required
                   list="mercados-sugeridos"
                   value={mercado}
                   onChange={(e) => setMercado(e.target.value)}

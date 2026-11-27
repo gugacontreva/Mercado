@@ -6,6 +6,7 @@ import type {
   Produto,
   UpdateProductPayload,
 } from '../types/market';
+import { normalizeProductNameKey } from '../utils/format';
 
 const STORAGE_KEYS: Record<DataScope, string> = {
   mercado: 'meu_mercado_produtos_v2',
@@ -29,6 +30,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
         mercado: 'Carrefour',
         quantidadeBase: '4',
         quantidadePrecisa: '2',
+        quantidadeComprada: 2,
         precisaComprar: true,
         comprado: false,
         criadoEm: now,
@@ -41,6 +43,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
         mercado: 'Atacadão',
         quantidadeBase: '3',
         quantidadePrecisa: '1',
+        quantidadeComprada: 1,
         precisaComprar: true,
         comprado: false,
         criadoEm: now,
@@ -53,6 +56,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
         mercado: 'Assaí',
         quantidadeBase: '2',
         quantidadePrecisa: '',
+        quantidadeComprada: 1,
         precisaComprar: false,
         comprado: false,
         criadoEm: now,
@@ -65,6 +69,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
         mercado: 'Carrefour',
         quantidadeBase: '6',
         quantidadePrecisa: '',
+        quantidadeComprada: 1,
         precisaComprar: false,
         comprado: false,
         criadoEm: now,
@@ -77,6 +82,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
         mercado: 'Atacadão',
         quantidadeBase: '4',
         quantidadePrecisa: '',
+        quantidadeComprada: 1,
         precisaComprar: false,
         comprado: false,
         criadoEm: now,
@@ -93,6 +99,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
       mercado: 'Atacadão',
       quantidadeBase: '',
       quantidadePrecisa: '',
+      quantidadeComprada: 1,
       precisaComprar: true,
       comprado: false,
       criadoEm: now,
@@ -105,6 +112,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
       mercado: 'Atacadão',
       quantidadeBase: '',
       quantidadePrecisa: '',
+      quantidadeComprada: 2,
       precisaComprar: true,
       comprado: false,
       criadoEm: now,
@@ -117,6 +125,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
       mercado: 'Carrefour',
       quantidadeBase: '',
       quantidadePrecisa: '',
+      quantidadeComprada: 6,
       precisaComprar: true,
       comprado: true,
       criadoEm: now,
@@ -129,6 +138,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
       mercado: 'Assaí',
       quantidadeBase: '',
       quantidadePrecisa: '',
+      quantidadeComprada: 1,
       precisaComprar: false,
       comprado: false,
       criadoEm: now,
@@ -141,6 +151,7 @@ function createSeedProducts(scope: DataScope): Produto[] {
       mercado: 'Assaí',
       quantidadeBase: '',
       quantidadePrecisa: '',
+      quantidadeComprada: 1,
       precisaComprar: false,
       comprado: false,
       criadoEm: now,
@@ -150,6 +161,12 @@ function createSeedProducts(scope: DataScope): Produto[] {
 }
 
 function normalizeLocalProduct(p: Partial<Produto>): Produto {
+  const rawQty = p.quantidadeComprada;
+  const qty =
+    rawQty === undefined || rawQty === null || Number.isNaN(Number(rawQty))
+      ? 1
+      : Math.max(0, Math.round(Number(rawQty) * 100) / 100);
+
   return {
     id: String(p.id || ''),
     nome: String(p.nome || '').trim(),
@@ -157,6 +174,7 @@ function normalizeLocalProduct(p: Partial<Produto>): Produto {
     mercado: String(p.mercado || '').trim(),
     quantidadeBase: String(p.quantidadeBase || '').trim(),
     quantidadePrecisa: String(p.quantidadePrecisa || '').trim(),
+    quantidadeComprada: qty,
     precisaComprar: Boolean(p.precisaComprar),
     comprado: p.precisaComprar ? Boolean(p.comprado) : false,
     criadoEm: String(p.criadoEm || ''),
@@ -209,6 +227,11 @@ export const mockStore = {
     if (!nome) throw new Error('O nome do produto é obrigatório.');
 
     const list = loadProducts(scope);
+    const key = normalizeProductNameKey(nome);
+    if (list.some((p) => normalizeProductNameKey(p.nome) === key)) {
+      throw new Error(`O produto "${nome}" já está cadastrado nesta lista.`);
+    }
+
     const now = new Date().toISOString();
     const created: Produto = {
       id: genId(scope),
@@ -217,6 +240,7 @@ export const mockStore = {
       mercado: (payload.mercado || '').trim(),
       quantidadeBase: (payload.quantidadeBase || '').trim(),
       quantidadePrecisa: (payload.quantidadePrecisa || '').trim(),
+      quantidadeComprada: 1,
       precisaComprar: Boolean(payload.precisaComprar),
       comprado: false,
       criadoEm: now,
@@ -243,6 +267,19 @@ export const mockStore = {
       payload.nome !== undefined ? payload.nome.trim() : cur.nome;
     if (!nextNome) throw new Error('O nome do produto não pode ficar vazio.');
 
+    if (payload.nome !== undefined) {
+      const nextKey = normalizeProductNameKey(nextNome);
+      if (
+        list.some(
+          (p) => p.id !== id && normalizeProductNameKey(p.nome) === nextKey
+        )
+      ) {
+        throw new Error(
+          `O produto "${nextNome}" já está cadastrado nesta lista.`
+        );
+      }
+    }
+
     const nextPrecisaComprar =
       payload.precisaComprar !== undefined
         ? payload.precisaComprar
@@ -252,6 +289,11 @@ export const mockStore = {
         ? payload.comprado
         : cur.comprado
       : false;
+    const nextQuantidadeComprada = nextPrecisaComprar
+      ? payload.quantidadeComprada !== undefined
+        ? Math.max(0, Math.round(payload.quantidadeComprada * 100) / 100)
+        : cur.quantidadeComprada
+      : 1;
 
     const updated: Produto = {
       ...cur,
@@ -270,6 +312,7 @@ export const mockStore = {
         payload.quantidadePrecisa !== undefined
           ? payload.quantidadePrecisa.trim()
           : cur.quantidadePrecisa,
+      quantidadeComprada: nextQuantidadeComprada,
       precisaComprar: nextPrecisaComprar,
       comprado: nextComprado,
       atualizadoEm: new Date().toISOString(),
@@ -303,6 +346,7 @@ export const mockStore = {
           ...p,
           precisaComprar: false,
           comprado: false,
+          quantidadeComprada: 1,
           atualizadoEm: now,
         };
       }

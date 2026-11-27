@@ -18,7 +18,7 @@ import type {
   TabId,
   UpdateProductPayload,
 } from './types/market';
-import { formatBRL } from './utils/format';
+import { formatBRL, normalizeProductNameKey } from './utils/format';
 
 type ThemeMode = 'light' | 'dark';
 
@@ -146,7 +146,21 @@ export default function App() {
     payload: AddProductPayload,
     scope: DataScope
   ): Promise<boolean> => {
-    const { setList } = getStatePair(scope);
+    const { list, setList } = getStatePair(scope);
+    const candidateKey = normalizeProductNameKey(payload.nome);
+    const alreadyExists = list.some(
+      (p) => normalizeProductNameKey(p.nome) === candidateKey
+    );
+
+    if (alreadyExists) {
+      showAlert(
+        'error',
+        'Produto já cadastrado',
+        `O produto "${payload.nome.trim()}" já está cadastrado nesta lista. Não é permitido incluir o mesmo produto duas vezes.`
+      );
+      return false;
+    }
+
     try {
       const created = await gasApi.addProduct(payload, scope);
       setList((prev) =>
@@ -186,6 +200,7 @@ export default function App() {
               ...p,
               precisaComprar: nextValue,
               comprado: nextValue ? p.comprado : false,
+              quantidadeComprada: nextValue ? p.quantidadeComprada : 1,
             }
           : p
       )
@@ -267,10 +282,55 @@ export default function App() {
     }
   };
 
+  const handleUpdateQuantityBought = async (
+    prod: Produto,
+    quantidadeComprada: number,
+    scope: DataScope
+  ) => {
+    const { list, setList } = getStatePair(scope);
+    const previous = list;
+
+    setList((prev) =>
+      prev.map((p) =>
+        p.id === prod.id ? { ...p, quantidadeComprada } : p
+      )
+    );
+
+    try {
+      const updated = await gasApi.updateProduct(
+        prod.id,
+        { quantidadeComprada },
+        scope
+      );
+      setList((prev) => prev.map((p) => (p.id === prod.id ? updated : p)));
+    } catch (err) {
+      setList(previous);
+      showAlert(
+        'error',
+        'Erro ao atualizar quantidade comprada',
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível atualizar a quantidade comprada.'
+      );
+    }
+  };
+
   const handleSaveEdit = async (id: string, payload: UpdateProductPayload) => {
     if (!editingTarget) return;
     const { scope } = editingTarget;
-    const { setList } = getStatePair(scope);
+    const { list, setList } = getStatePair(scope);
+
+    if (payload.nome !== undefined) {
+      const nextKey = normalizeProductNameKey(payload.nome);
+      const duplicate = list.some(
+        (p) => p.id !== id && normalizeProductNameKey(p.nome) === nextKey
+      );
+      if (duplicate) {
+        const msg = `Já existe um produto chamado "${payload.nome.trim()}" nesta lista.`;
+        showAlert('error', 'Produto duplicado', msg);
+        throw new Error(msg);
+      }
+    }
 
     try {
       const updated = await gasApi.updateProduct(id, payload, scope);
@@ -341,14 +401,19 @@ export default function App() {
         setList((prev) =>
           prev.map((p) =>
             p.id === prod.id
-              ? { ...p, precisaComprar: false, comprado: false }
+              ? {
+                  ...p,
+                  precisaComprar: false,
+                  comprado: false,
+                  quantidadeComprada: 1,
+                }
               : p
           )
         );
         try {
           const updated = await gasApi.updateProduct(
             prod.id,
-            { precisaComprar: false, comprado: false },
+            { precisaComprar: false, comprado: false, quantidadeComprada: 1 },
             scope
           );
           setList((prev) =>
@@ -453,6 +518,9 @@ export default function App() {
               <ToBuyTableView
                 produtos={mercadoProdutos}
                 onToggleBought={(prod) => handleToggleBought(prod, 'mercado')}
+                onUpdateQuantityBought={(prod, qty) =>
+                  handleUpdateQuantityBought(prod, qty, 'mercado')
+                }
                 onEditProduct={(produto) =>
                   setEditingTarget({ produto, scope: 'mercado' })
                 }
@@ -473,6 +541,9 @@ export default function App() {
                 onToggleBought={(prod) => handleToggleBought(prod, 'cafe')}
                 onUpdateQuantityPrecisa={(prod, qty) =>
                   handleUpdateQuantityPrecisa(prod, qty, 'cafe')
+                }
+                onUpdateQuantityBought={(prod, qty) =>
+                  handleUpdateQuantityBought(prod, qty, 'cafe')
                 }
                 onEditProduct={(produto) =>
                   setEditingTarget({ produto, scope: 'cafe' })

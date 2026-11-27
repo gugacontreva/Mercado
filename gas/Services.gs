@@ -13,6 +13,7 @@ function normalizeProduct_(raw) {
     mercado: String(raw.mercado || '').trim(),
     quantidadeBase: String(raw.quantidadeBase || '').trim(),
     quantidadePrecisa: String(raw.quantidadePrecisa || '').trim(),
+    quantidadeComprada: toQuantity_(raw.quantidadeComprada, 1),
     precisaComprar: precisaComprar,
     comprado: comprado,
     criadoEm: toIsoString_(raw.criadoEm),
@@ -57,7 +58,7 @@ function getProducts_(scope) {
 }
 
 /**
- * Cadastra um novo produto com preço (opcional) e mercado da última compra.
+ * Cadastra um novo produto impedindo duplicidade por nome na mesma lista.
  * @param {Object} payload
  * @param {string=} scope
  * @return {Object}
@@ -70,6 +71,17 @@ function addProduct_(payload, scope) {
 
   const ss = getSpreadsheet_();
   const sheetName = resolveSheetName_(scope);
+  const existing = readNormalizedProducts_(ss, sheetName);
+  const targetKey = normalizeNameKey_(nome);
+
+  const duplicate = existing.some(function (item) {
+    return normalizeNameKey_(item.nome) === targetKey;
+  });
+
+  if (duplicate) {
+    throw new Error('O produto "' + nome + '" já está cadastrado nesta lista.');
+  }
+
   const now = new Date().toISOString();
   const precisaComprar = Boolean(payload && toBoolean_(payload.precisaComprar));
 
@@ -80,6 +92,7 @@ function addProduct_(payload, scope) {
     mercado: (payload && payload.mercado) || '',
     quantidadeBase: (payload && payload.quantidadeBase) || '',
     quantidadePrecisa: (payload && payload.quantidadePrecisa) || '',
+    quantidadeComprada: 1,
     precisaComprar: precisaComprar,
     comprado: false,
     criadoEm: now,
@@ -92,6 +105,7 @@ function addProduct_(payload, scope) {
 
 /**
  * Atualiza parcialmente um produto (preço, mercado, nome, quantidades, flags).
+ * Impede renomear para um produto já existente na mesma lista.
  * @param {string} id
  * @param {Object} payload
  * @param {string=} scope
@@ -105,6 +119,26 @@ function updateProduct_(id, payload, scope) {
   const ss = getSpreadsheet_();
   const sheetName = resolveSheetName_(scope);
   const now = new Date().toISOString();
+
+  if (payload && payload.nome !== undefined) {
+    const candidateName = String(payload.nome).trim();
+    if (!candidateName) {
+      throw new Error('O nome do produto não pode ficar vazio.');
+    }
+    const candidateKey = normalizeNameKey_(candidateName);
+    const existing = readNormalizedProducts_(ss, sheetName);
+    const duplicate = existing.some(function (item) {
+      return (
+        String(item.id) !== String(id) &&
+        normalizeNameKey_(item.nome) === candidateKey
+      );
+    });
+    if (duplicate) {
+      throw new Error(
+        'O produto "' + candidateName + '" já está cadastrado nesta lista.'
+      );
+    }
+  }
 
   const updated = updateRowById_(ss, sheetName, id, function (currentRaw) {
     const current = normalizeProduct_(currentRaw);
@@ -127,8 +161,14 @@ function updateProduct_(id, payload, scope) {
         ? toBoolean_(payload.comprado)
         : current.comprado;
 
+    let nextQuantidadeComprada =
+      payload && payload.quantidadeComprada !== undefined
+        ? toQuantity_(payload.quantidadeComprada, current.quantidadeComprada)
+        : current.quantidadeComprada;
+
     if (!nextPrecisaComprar) {
       nextComprado = false;
+      nextQuantidadeComprada = 1;
     }
 
     return {
@@ -150,6 +190,7 @@ function updateProduct_(id, payload, scope) {
         payload && payload.quantidadePrecisa !== undefined
           ? String(payload.quantidadePrecisa).trim()
           : current.quantidadePrecisa,
+      quantidadeComprada: nextQuantidadeComprada,
       precisaComprar: nextPrecisaComprar,
       comprado: nextComprado,
       criadoEm: current.criadoEm || now,
@@ -177,7 +218,7 @@ function deleteProduct_(id, scope) {
 }
 
 /**
- * Desmarca precisaComprar e comprado de todos os itens já riscados (comprados),
+ * Desmarca precisaComprar, comprado e restaura quantidadeComprada dos itens já riscados,
  * mantendo os produtos salvos no catálogo.
  * @param {string=} scope
  * @return {Object}
@@ -202,6 +243,7 @@ function clearPurchasedFlags_(scope) {
         mercado: current.mercado,
         quantidadeBase: current.quantidadeBase,
         quantidadePrecisa: current.quantidadePrecisa,
+        quantidadeComprada: 1,
         precisaComprar: false,
         comprado: false,
         criadoEm: current.criadoEm || now,

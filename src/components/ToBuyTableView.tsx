@@ -1,16 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCheck,
   Edit3,
+  Minus,
+  Plus,
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
 import type { Produto } from '../types/market';
-import { formatBRL, parseDecimalInput } from '../utils/format';
+import { formatBRL, formatQuantity, parseDecimalInput } from '../utils/format';
 
 interface ToBuyTableViewProps {
   produtos: Produto[];
   onToggleBought: (produto: Produto) => Promise<void>;
+  onUpdateQuantityBought: (
+    produto: Produto,
+    quantidadeComprada: number
+  ) => Promise<void>;
   onEditProduct: (produto: Produto) => void;
   onRequestRemoveFromToBuy: (produto: Produto) => void;
   onClearPurchased: () => Promise<void>;
@@ -19,9 +25,105 @@ interface ToBuyTableViewProps {
   showQuantities?: boolean;
 }
 
+interface BoughtQtyCellProps {
+  value: number;
+  struck: boolean;
+  disabled: boolean;
+  onLiveChange: (qty: number) => void;
+  onCommit: (qty: number) => void;
+}
+
+function BoughtQtyCell({
+  value,
+  struck,
+  disabled,
+  onLiveChange,
+  onCommit,
+}: BoughtQtyCellProps) {
+  const [draft, setDraft] = useState(formatQuantity(value));
+
+  useEffect(() => {
+    setDraft(formatQuantity(value));
+  }, [value]);
+
+  const handleInputChange = (raw: string) => {
+    setDraft(raw);
+    if (raw.trim() === '') {
+      onLiveChange(0);
+      return;
+    }
+    onLiveChange(parseDecimalInput(raw));
+  };
+
+  const commitDraft = () => {
+    const parsed = draft.trim() === '' ? 0 : parseDecimalInput(draft);
+    setDraft(formatQuantity(parsed));
+    if (Math.abs(parsed - value) > 0.001) {
+      onCommit(parsed);
+    }
+  };
+
+  const step = (delta: number) => {
+    const current = draft.trim() === '' ? 0 : parseDecimalInput(draft);
+    const next = Math.max(0, Math.round((current + delta) * 100) / 100);
+    setDraft(formatQuantity(next));
+    onLiveChange(next);
+    onCommit(next);
+  };
+
+  return (
+    <div
+      className={`inline-flex items-center rounded-xl border p-0.5 ${
+        struck
+          ? 'border-slate-200/70 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/60'
+          : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800'
+      }`}
+    >
+      <button
+        type="button"
+        disabled={disabled || parseDecimalInput(draft) <= 0}
+        onClick={() => step(-1)}
+        aria-label="Diminuir quantidade comprada"
+        className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-600 transition hover:bg-white hover:shadow-xs disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-700"
+      >
+        <Minus className="h-3 w-3" />
+      </button>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={draft}
+        disabled={disabled}
+        onChange={(e) => handleInputChange(e.target.value)}
+        onBlur={commitDraft}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+        aria-label="Quantidade comprada"
+        className={`w-12 bg-transparent px-1 text-center text-xs font-semibold outline-none ${
+          struck
+            ? 'line-through text-slate-400 dark:text-slate-500'
+            : 'text-slate-900 dark:text-slate-100'
+        }`}
+      />
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => step(1)}
+        aria-label="Aumentar quantidade comprada"
+        className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-600 transition hover:bg-white hover:shadow-xs disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-700"
+      >
+        <Plus className="h-3 w-3" />
+      </button>
+    </div>
+  );
+}
+
 export function ToBuyTableView({
   produtos,
   onToggleBought,
+  onUpdateQuantityBought,
   onEditProduct,
   onRequestRemoveFromToBuy,
   onClearPurchased,
@@ -31,22 +133,34 @@ export function ToBuyTableView({
 }: ToBuyTableViewProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
+  const [liveQtyMap, setLiveQtyMap] = useState<Record<string, number>>({});
 
   const toBuyItems = useMemo(
     () => produtos.filter((p) => p.precisaComprar),
     [produtos]
   );
 
+  // Sincroniza quando a lista vinda do estado global mudar
+  useEffect(() => {
+    setLiveQtyMap({});
+  }, [produtos]);
+
+  const getEffectiveQty = (item: Produto): number => {
+    return liveQtyMap[item.id] !== undefined
+      ? liveQtyMap[item.id]
+      : item.quantidadeComprada;
+  };
+
   const stats = useMemo(() => {
     let boughtCount = 0;
     let totalEstimated = 0;
 
     for (const item of toBuyItems) {
-      const qtyMultiplier =
-        showQuantities && item.quantidadePrecisa
-          ? parseDecimalInput(item.quantidadePrecisa) || 1
-          : 1;
-      totalEstimated += item.preco * qtyMultiplier;
+      const qty =
+        liveQtyMap[item.id] !== undefined
+          ? liveQtyMap[item.id]
+          : item.quantidadeComprada;
+      totalEstimated += item.preco * qty;
       if (item.comprado) boughtCount++;
     }
 
@@ -56,13 +170,22 @@ export function ToBuyTableView({
       pendingCount: toBuyItems.length - boughtCount,
       totalEstimated: Math.round(totalEstimated * 100) / 100,
     };
-  }, [toBuyItems, showQuantities]);
+  }, [toBuyItems, liveQtyMap]);
 
   const handleToggleBought = async (prod: Produto) => {
     if (busyId) return;
     setBusyId(prod.id);
     try {
       await onToggleBought(prod);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCommitQty = async (prod: Produto, nextQty: number) => {
+    setBusyId(prod.id);
+    try {
+      await onUpdateQuantityBought(prod, nextQty);
     } finally {
       setBusyId(null);
     }
@@ -116,8 +239,9 @@ export function ToBuyTableView({
             {title}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Marque o checkbox para riscar a linha toda. Encontrou um preço melhor? Clique em{' '}
-            <strong>Editar</strong> para atualizar o preço e o mercado.
+            Marque o checkbox para riscar a linha toda. Ajuste a{' '}
+            <strong>Qtd. Comprada</strong> para multiplicar pelo valor e atualizar o total
+            previsto.
           </p>
         </div>
 
@@ -162,29 +286,35 @@ export function ToBuyTableView({
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                 <tr>
-                  <th className="w-24 px-4 py-3 text-center font-semibold">
+                  <th className="w-20 px-4 py-3 text-center font-semibold">
                     Comprado
                   </th>
                   <th className="px-4 py-3 font-semibold">Produto</th>
                   {showQuantities && (
                     <>
-                      <th className="px-4 py-3 text-center font-semibold">
+                      <th className="px-3 py-3 text-center font-semibold">
                         Qtd. Base
                       </th>
-                      <th className="px-4 py-3 text-center font-semibold">
+                      <th className="px-3 py-3 text-center font-semibold">
                         Qtd. Precisa
                       </th>
                     </>
                   )}
-                  <th className="px-4 py-3 text-right font-semibold">Preço</th>
+                  <th className="px-3 py-3 text-center font-semibold">
+                    Qtd. Comprada
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold">Preço Unit.</th>
+                  <th className="px-4 py-3 text-right font-semibold">Subtotal</th>
                   <th className="px-4 py-3 font-semibold">Mercado</th>
-                  <th className="w-40 px-4 py-3 text-right font-semibold">Ações</th>
+                  <th className="w-36 px-4 py-3 text-right font-semibold">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {toBuyItems.map((prod) => {
                   const isBusy = busyId === prod.id;
                   const struck = prod.comprado;
+                  const qty = getEffectiveQty(prod);
+                  const subtotal = Math.round(prod.preco * qty * 100) / 100;
 
                   return (
                     <tr
@@ -219,7 +349,7 @@ export function ToBuyTableView({
                       {showQuantities && (
                         <>
                           <td
-                            className={`px-4 py-3 text-center ${
+                            className={`px-3 py-3 text-center ${
                               struck
                                 ? 'line-through text-slate-400 dark:text-slate-500'
                                 : 'text-slate-600 dark:text-slate-300'
@@ -228,7 +358,7 @@ export function ToBuyTableView({
                             {prod.quantidadeBase || '—'}
                           </td>
                           <td
-                            className={`px-4 py-3 text-center font-medium ${
+                            className={`px-3 py-3 text-center font-medium ${
                               struck
                                 ? 'line-through text-slate-400 dark:text-slate-500'
                                 : 'text-slate-800 dark:text-slate-200'
@@ -239,14 +369,39 @@ export function ToBuyTableView({
                         </>
                       )}
 
+                      <td className="px-3 py-3 text-center">
+                        <BoughtQtyCell
+                          value={prod.quantidadeComprada}
+                          struck={struck}
+                          disabled={isBusy}
+                          onLiveChange={(next) =>
+                            setLiveQtyMap((prev) => ({
+                              ...prev,
+                              [prod.id]: next,
+                            }))
+                          }
+                          onCommit={(next) => void handleCommitQty(prod, next)}
+                        />
+                      </td>
+
                       <td
-                        className={`px-4 py-3 text-right font-semibold ${
+                        className={`px-4 py-3 text-right font-medium ${
+                          struck
+                            ? 'line-through text-slate-400 dark:text-slate-500'
+                            : 'text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {prod.preco > 0 ? formatBRL(prod.preco) : '—'}
+                      </td>
+
+                      <td
+                        className={`px-4 py-3 text-right font-bold ${
                           struck
                             ? 'line-through text-slate-400 dark:text-slate-500'
                             : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
-                        {prod.preco > 0 ? formatBRL(prod.preco) : '—'}
+                        {prod.preco > 0 ? formatBRL(subtotal) : '—'}
                       </td>
 
                       <td

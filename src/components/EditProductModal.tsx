@@ -133,16 +133,17 @@ export function EditProductModal({
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-              Mercado *
+              Mercado{' '}
+              <span className="font-normal lowercase text-slate-400">(opcional)</span>
             </label>
             <div className="relative">
               <Store className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                required
                 list="edit-mercados-sugeridos"
                 value={mercado}
                 onChange={(e) => setMercado(e.target.value)}
+                placeholder="Ex: Atacadão, Carrefour..."
                 className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
               <datalist id="edit-mercados-sugeridos">

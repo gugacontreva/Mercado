@@ -4,10 +4,11 @@ Aplicação web em **React + TypeScript + Tailwind CSS** (com tema claro/escuro 
 
 ## Funcionalidades
 
-1. **Produtos**: formulário para cadastrar o nome do produto, o preço (opcional) e o mercado da última compra (com opção de já marcar como *Precisa comprar*).
+1. **Produtos**: formulário para cadastrar o nome do produto (com bloqueio automático de duplicidades), preço (opcional) e mercado (opcional), além da opção de já marcar como *Precisa comprar*.
 2. **Lista de Compras**: tabela com todos os produtos cadastrados, último preço, último mercado e coluna com checkbox **Precisa comprar**, além de botões para editar e excluir.
 3. **Precisa Comprar**: tabela filtrada apenas com os itens marcados em *Precisa comprar*, contendo:
    - Checkbox **Comprado** que risca a linha inteira ao selecionar.
+   - Coluna **Qtd. Comprada** que multiplica pelo valor unitário, calcula o **Subtotal** e atualiza o **Total previsto** em tempo real.
    - Botão **Editar** para atualizar preço e mercado caso encontre um valor melhor.
    - Botão **Concluir itens riscados** (com confirmação em modal) mantendo os produtos salvos no catálogo.
 4. **Cota do Café**: aba separada com exatamente as mesmas funções do sistema (`Produtos`, `Lista de Compras` e `Precisa Comprar`), além das colunas opcionais **Qtd. Base** e **Qtd. Precisa**, persistida em uma aba própria na planilha (`CotaCafe`).
@@ -16,8 +17,8 @@ Aplicação web em **React + TypeScript + Tailwind CSS** (com tema claro/escuro 
 ## Planilha (Banco de Dados)
 
 - **ID da Planilha**: `1W5KwS3z54ISDHtXDWQfuSHtH-0GeZD2Ga54UZD_B7T0`
-- Aba `Produtos` criada automaticamente por `gas/Config.gs` com as colunas: `id`, `nome`, `preco`, `mercado`, `precisaComprar`, `comprado`, `criadoEm`, `atualizadoEm`.
-- Aba `CotaCafe` criada automaticamente por `gas/Config.gs` com as colunas: `id`, `nome`, `preco`, `mercado`, `quantidadeBase`, `quantidadePrecisa`, `precisaComprar`, `comprado`, `criadoEm`, `atualizadoEm`.
+- Aba `Produtos` criada automaticamente por `gas/Config.gs` com as colunas: `id`, `nome`, `preco`, `mercado`, `quantidadeComprada`, `precisaComprar`, `comprado`, `criadoEm`, `atualizadoEm`.
+- Aba `CotaCafe` criada automaticamente por `gas/Config.gs` com as colunas: `id`, `nome`, `preco`, `mercado`, `quantidadeBase`, `quantidadePrecisa`, `quantidadeComprada`, `precisaComprar`, `comprado`, `criadoEm`, `atualizadoEm`.
 
 ## Desenvolvimento Local
 
