@@ -5,7 +5,7 @@
 
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Meu Mercado — Gerenciador de Compras')
+    .setTitle('Nosso Mercado Pepe — Gerenciador de Compras')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
 }

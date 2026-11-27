@@ -1,6 +1,6 @@
-# Meu Mercado — Gerenciador de Compras
+# Nosso Mercado Pepe — Gerenciador de Compras
 
-Aplicação web em **React + TypeScript + Tailwind CSS** empacotada para rodar diretamente no **Google Apps Script (`HtmlService`)**, usando o Google Sheets como banco de dados e com deploy automatizado via **GitHub Actions + Clasp**.
+Aplicação web em **React + TypeScript + Tailwind CSS** (com suporte a tema claro e escuro) empacotada para rodar diretamente no **Google Apps Script (`HtmlService`)**, usando o Google Sheets como banco de dados e com deploy automatizado via **GitHub Actions + Clasp**.
 
 ## Funcionalidades
 

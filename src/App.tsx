@@ -15,8 +15,31 @@ import type {
 } from './types/market';
 import { formatBRL } from './utils/format';
 
+type ThemeMode = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'nosso_mercado_pepe_theme';
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+  } catch {
+    // ignore storage read error
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'light';
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('produtos');
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
 
@@ -25,6 +48,19 @@ export default function App() {
   const [alertModal, setAlertModal] = useState<AlertModalState | null>(null);
 
   const isGas = useMemo(() => isGasEnvironment(), []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage write error
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const showAlert = useCallback(
     (type: AlertModalState['type'], title: string, message: string) => {
@@ -133,13 +169,6 @@ export default function App() {
       setProdutos((prev) =>
         prev.map((p) => (p.id === prod.id ? updated : p))
       );
-      showAlert(
-        'success',
-        nextValue ? 'Adicionado em Precisa Comprar' : 'Removido de Precisa Comprar',
-        nextValue
-          ? `"${updated.nome}" foi marcado como Precisa comprar.`
-          : `"${updated.nome}" foi desmarcado de Precisa comprar.`
-      );
     } catch (err) {
       setProdutos(previous);
       showAlert(
@@ -164,13 +193,6 @@ export default function App() {
       });
       setProdutos((prev) =>
         prev.map((p) => (p.id === prod.id ? updated : p))
-      );
-      showAlert(
-        'success',
-        nextBought ? 'Item riscado da lista' : 'Item desmarcado',
-        nextBought
-          ? `"${updated.nome}" foi marcado como comprado e riscado da tabela.`
-          : `"${updated.nome}" voltou a ficar pendente na compra.`
       );
     } catch (err) {
       setProdutos(previous);
@@ -263,7 +285,7 @@ export default function App() {
       setProdutos(result.produtos);
       showAlert(
         'success',
-        'Itens riscados concluídos',
+        'Lista limpa com sucesso',
         `${result.updatedCount} ${
           result.updatedCount === 1
             ? 'item riscado foi concluído e retirado'
@@ -273,7 +295,7 @@ export default function App() {
     } catch (err) {
       showAlert(
         'error',
-        'Erro ao concluir itens',
+        'Erro ao limpar lista',
         err instanceof Error
           ? err.message
           : 'Não foi possível limpar os itens riscados.'
@@ -282,7 +304,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -291,15 +313,17 @@ export default function App() {
         isGas={isGas}
         isSyncing={syncing}
         onRefresh={() => void loadProducts(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
         {loading ? (
           <div className="space-y-4">
-            <div className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+            <div className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="h-20 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-              <div className="h-20 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+              <div className="h-20 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+              <div className="h-20 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
             </div>
           </div>
         ) : (

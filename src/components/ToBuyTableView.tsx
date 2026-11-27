@@ -84,36 +84,40 @@ export function ToBuyTableView({
     <div className="space-y-4 pb-20 md:pb-8">
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Faltam pegar</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Faltam pegar
+          </p>
+          <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
             {stats.pendingCount}{' '}
-            <span className="text-sm font-medium text-slate-400">
+            <span className="text-sm font-medium text-slate-400 dark:text-slate-500">
               / {stats.totalCount}
             </span>
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Riscados (no carrinho)</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-700">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Riscados (no carrinho)
+          </p>
+          <p className="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400">
             {stats.boughtCount}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-600 to-emerald-700 p-4 text-white shadow-xs">
+        <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-600 to-emerald-700 p-4 text-white shadow-xs dark:border-emerald-800">
           <p className="text-xs font-medium text-emerald-100">Total previsto</p>
           <p className="mt-1 text-2xl font-bold">{formatBRL(stats.totalEstimated)}</p>
         </div>
       </div>
 
       {/* Cabeçalho da tabela */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
             Produtos que Precisam Comprar
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Marque o checkbox para riscar a linha toda. Encontrou um preço melhor? Clique em{' '}
             <strong>Editar</strong> para atualizar o preço e o mercado.
           </p>
@@ -124,9 +128,9 @@ export function ToBuyTableView({
             type="button"
             disabled={clearing}
             onClick={() => void handleClearPurchased()}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-700"
           >
-            <CheckCheck className="h-4 w-4 text-emerald-400" />
+            <CheckCheck className="h-4 w-4 text-emerald-400 dark:text-white" />
             {clearing
               ? 'Limpando...'
               : `Concluir itens riscados (${stats.boughtCount})`}
@@ -135,14 +139,14 @@ export function ToBuyTableView({
       </div>
 
       {toBuyItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
             <ShoppingCart className="h-6 w-6" />
           </div>
-          <h3 className="mt-3 text-sm font-semibold text-slate-900">
+          <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
             Nenhum produto marcado como &quot;Precisa comprar&quot;
           </h3>
-          <p className="mt-1 max-w-sm text-xs text-slate-500">
+          <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
             Vá até a <strong>Lista de Compras</strong> e marque a coluna{' '}
             <em>Precisa comprar</em> nos itens que estão faltando em casa.
           </p>
@@ -155,10 +159,10 @@ export function ToBuyTableView({
           </button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                 <tr>
                   <th className="w-24 px-4 py-3 text-center font-semibold">
                     Comprado
@@ -169,7 +173,7 @@ export function ToBuyTableView({
                   <th className="w-40 px-4 py-3 text-right font-semibold">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {toBuyItems.map((prod) => {
                   const isBusy = busyId === prod.id;
                   const struck = prod.comprado;
@@ -179,8 +183,8 @@ export function ToBuyTableView({
                       key={prod.id}
                       className={`transition ${
                         struck
-                          ? 'bg-emerald-50/50 text-slate-400'
-                          : 'hover:bg-slate-50/80'
+                          ? 'bg-emerald-50/50 text-slate-400 dark:bg-emerald-950/30 dark:text-slate-500'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/50'
                       }`}
                     >
                       <td className="px-4 py-3 text-center">
@@ -190,13 +194,15 @@ export function ToBuyTableView({
                           disabled={isBusy}
                           onChange={() => void handleToggleBought(prod)}
                           aria-label={`Riscar ${prod.nome}`}
-                          className="h-5 w-5 cursor-pointer rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-50"
+                          className="h-5 w-5 cursor-pointer rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800"
                         />
                       </td>
 
                       <td
                         className={`px-4 py-3 font-semibold ${
-                          struck ? 'line-through text-slate-400' : 'text-slate-900'
+                          struck
+                            ? 'line-through text-slate-400 dark:text-slate-500'
+                            : 'text-slate-900 dark:text-slate-100'
                         }`}
                       >
                         {prod.nome}
@@ -204,7 +210,9 @@ export function ToBuyTableView({
 
                       <td
                         className={`px-4 py-3 text-right font-semibold ${
-                          struck ? 'line-through text-slate-400' : 'text-emerald-700'
+                          struck
+                            ? 'line-through text-slate-400 dark:text-slate-500'
+                            : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
                         {formatBRL(prod.preco)}
@@ -212,7 +220,9 @@ export function ToBuyTableView({
 
                       <td
                         className={`px-4 py-3 ${
-                          struck ? 'line-through text-slate-400' : 'text-slate-600'
+                          struck
+                            ? 'line-through text-slate-400 dark:text-slate-500'
+                            : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         {prod.mercado || '—'}
@@ -224,7 +234,7 @@ export function ToBuyTableView({
                             type="button"
                             disabled={isBusy}
                             onClick={() => onEditProduct(prod)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300"
                             title="Atualizar para preço melhor"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
@@ -234,7 +244,7 @@ export function ToBuyTableView({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleRemove(prod)}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                             title="Tirar de Precisa Comprar"
                           >
                             <Trash2 className="h-4 w-4" />
