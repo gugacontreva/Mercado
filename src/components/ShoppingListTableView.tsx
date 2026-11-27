@@ -7,15 +7,17 @@ import {
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
-import type { Produto, TabId } from '../types/market';
+import type { Produto } from '../types/market';
 import { formatBRL } from '../utils/format';
 
 interface ShoppingListTableViewProps {
   produtos: Produto[];
   onToggleNeedsBuy: (produto: Produto) => Promise<void>;
   onEditProduct: (produto: Produto) => void;
-  onDeleteProduct: (produto: Produto) => Promise<void>;
-  onNavigate: (tab: TabId) => void;
+  onRequestDeleteProduct: (produto: Produto) => void;
+  onGoToToBuy: () => void;
+  title?: string;
+  emptyHint?: string;
 }
 
 type StatusFilter = 'todos' | 'marcados' | 'nao-marcados';
@@ -24,8 +26,10 @@ export function ShoppingListTableView({
   produtos,
   onToggleNeedsBuy,
   onEditProduct,
-  onDeleteProduct,
-  onNavigate,
+  onRequestDeleteProduct,
+  onGoToToBuy,
+  title = 'Lista de Compras',
+  emptyHint = 'Acesse a aba Produtos para cadastrar o item, o preço e o mercado da última compra.',
 }: ShoppingListTableViewProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
@@ -61,36 +65,23 @@ export function ShoppingListTableView({
     }
   };
 
-  const handleDelete = async (prod: Produto) => {
-    if (busyId) return;
-    if (!window.confirm(`Deseja excluir "${prod.nome}" da lista de produtos?`)) {
-      return;
-    }
-    setBusyId(prod.id);
-    try {
-      await onDeleteProduct(prod);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   return (
-    <div className="space-y-4 pb-20 md:pb-8">
+    <div className="space-y-4">
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Lista de Compras
+            {title}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Marque na coluna <strong>Precisa comprar</strong> os produtos que vão para a sua
-            lista do mercado ({toBuyCount} selecionados)
+            lista de compra ({toBuyCount} selecionados)
           </p>
         </div>
 
         {toBuyCount > 0 && (
           <button
             type="button"
-            onClick={() => onNavigate('precisa-comprar')}
+            onClick={onGoToToBuy}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
           >
             <ShoppingCart className="h-4 w-4" />
@@ -150,7 +141,7 @@ export function ShoppingListTableView({
           </h3>
           <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
             {produtos.length === 0
-              ? 'Acesse a aba Produtos para cadastrar o item, o preço e o mercado da última compra.'
+              ? emptyHint
               : 'Limpe a busca ou altere o filtro acima para visualizar outros produtos.'}
           </p>
         </div>
@@ -216,7 +207,7 @@ export function ShoppingListTableView({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => void handleDelete(prod)}
+                            onClick={() => onRequestDeleteProduct(prod)}
                             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                             title="Excluir produto"
                           >

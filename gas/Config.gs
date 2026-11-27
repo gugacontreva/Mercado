@@ -1,25 +1,38 @@
 /**
- * Configurações globais, esquema da planilha e utilitários do Meu Mercado.
+ * Configurações globais, esquema da planilha e utilitários do Nosso Mercado Pepe.
  */
 
 const SPREADSHEET_ID = '1W5KwS3z54ISDHtXDWQfuSHtH-0GeZD2Ga54UZD_B7T0';
 
 const SHEETS = {
   PRODUTOS: 'Produtos',
+  COTA_CAFE: 'CotaCafe',
 };
 
+const PRODUCT_COLUMNS = [
+  'id',
+  'nome',
+  'preco',
+  'mercado',
+  'precisaComprar',
+  'comprado',
+  'criadoEm',
+  'atualizadoEm',
+];
+
 const SCHEMAS = {
-  [SHEETS.PRODUTOS]: [
-    'id',
-    'nome',
-    'preco',
-    'mercado',
-    'precisaComprar',
-    'comprado',
-    'criadoEm',
-    'atualizadoEm',
-  ],
+  [SHEETS.PRODUTOS]: PRODUCT_COLUMNS,
+  [SHEETS.COTA_CAFE]: PRODUCT_COLUMNS,
 };
+
+/**
+ * Resolve o nome da aba conforme o escopo informado ('mercado' | 'cafe').
+ * @param {string=} scope
+ * @return {string}
+ */
+function resolveSheetName_(scope) {
+  return scope === 'cafe' ? SHEETS.COTA_CAFE : SHEETS.PRODUTOS;
+}
 
 /**
  * Abre a planilha configurada por ID.
@@ -30,12 +43,23 @@ function getSpreadsheet_() {
 }
 
 /**
- * Garante que a aba Produtos e seus cabeçalhos existam e migra o esquema anterior se necessário.
+ * Garante que todas as abas (Produtos e CotaCafe) e seus cabeçalhos existam.
+ * Migra o esquema anterior da aba Produtos se necessário.
  * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
  */
 function ensureSchema_(ss) {
-  const sheetName = SHEETS.PRODUTOS;
-  const targetHeaders = SCHEMAS[sheetName];
+  Object.keys(SCHEMAS).forEach(function (sheetName) {
+    ensureSheetSchema_(ss, sheetName, SCHEMAS[sheetName]);
+  });
+}
+
+/**
+ * Garante o esquema de uma aba específica.
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} ss
+ * @param {string} sheetName
+ * @param {Array<string>} targetHeaders
+ */
+function ensureSheetSchema_(ss, sheetName, targetHeaders) {
   let sheet = ss.getSheetByName(sheetName);
 
   if (!sheet) {
@@ -67,7 +91,7 @@ function ensureSchema_(ss) {
     return;
   }
 
-  // Migração automática do esquema anterior (se existirem dados na aba Produtos)
+  // Migração automática do esquema anterior (se existirem dados na aba)
   if (lastRow > 1 && currentHeaders.length > 0) {
     const oldValues = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
     const headerIdx = {};

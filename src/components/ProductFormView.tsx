@@ -6,7 +6,7 @@ import {
   ShoppingCart,
   Store,
 } from 'lucide-react';
-import type { AddProductPayload, TabId } from '../types/market';
+import type { AddProductPayload } from '../types/market';
 import { parseDecimalInput } from '../utils/format';
 
 interface ProductFormViewProps {
@@ -14,7 +14,12 @@ interface ProductFormViewProps {
   toBuyCount: number;
   knownMarkets: string[];
   onAddProduct: (payload: AddProductPayload) => Promise<boolean>;
-  onNavigate: (tab: TabId) => void;
+  onGoToList: () => void;
+  onGoToToBuy: () => void;
+  title?: string;
+  subtitle?: string;
+  productPlaceholder?: string;
+  listLabel?: string;
 }
 
 export function ProductFormView({
@@ -22,7 +27,12 @@ export function ProductFormView({
   toBuyCount,
   knownMarkets,
   onAddProduct,
-  onNavigate,
+  onGoToList,
+  onGoToToBuy,
+  title = 'Cadastrar Produto',
+  subtitle = 'Informe o nome do produto, o preço e o mercado da última compra',
+  productPlaceholder = 'Ex: Arroz Tipo 1 (5kg), Leite Integral, Sabonete...',
+  listLabel = 'Lista de Compras',
 }: ProductFormViewProps) {
   const [nome, setNome] = useState('');
   const [preco, setPreco] = useState('');
@@ -54,7 +64,7 @@ export function ProductFormView({
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-8">
+    <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
@@ -62,39 +72,30 @@ export function ProductFormView({
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Cadastrar Produto
+              {title}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Informe o nome do produto, o preço e o mercado da última compra
-            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label
-              htmlFor="produto-nome"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
-            >
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Produto *
             </label>
             <input
-              id="produto-nome"
               type="text"
               required
               value={nome}
               onChange={(e) => setNome(e.target.value)}
-              placeholder="Ex: Arroz Tipo 1 (5kg), Leite Integral, Sabonete..."
+              placeholder={productPlaceholder}
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label
-                htmlFor="produto-preco"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
-              >
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                 Preço da última compra (R$) *
               </label>
               <div className="relative">
@@ -102,7 +103,6 @@ export function ProductFormView({
                   R$
                 </span>
                 <input
-                  id="produto-preco"
                   type="text"
                   inputMode="decimal"
                   required
@@ -115,16 +115,12 @@ export function ProductFormView({
             </div>
 
             <div>
-              <label
-                htmlFor="produto-mercado"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
-              >
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                 Mercado da última compra *
               </label>
               <div className="relative">
                 <Store className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
-                  id="produto-mercado"
                   type="text"
                   required
                   list="mercados-sugeridos"
@@ -165,11 +161,11 @@ export function ProductFormView({
         </form>
       </div>
 
-      {/* Atalhos para os outros menus */}
+      {/* Atalhos */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <button
           type="button"
-          onClick={() => onNavigate('lista')}
+          onClick={onGoToList}
           className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition hover:border-emerald-300 hover:bg-emerald-50/30 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-700 dark:hover:bg-slate-800/80"
         >
           <div className="flex items-center gap-3">
@@ -178,7 +174,7 @@ export function ProductFormView({
             </div>
             <div>
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Lista de Compras
+                {listLabel}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {totalProductsCount}{' '}
@@ -193,7 +189,7 @@ export function ProductFormView({
 
         <button
           type="button"
-          onClick={() => onNavigate('precisa-comprar')}
+          onClick={onGoToToBuy}
           className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-left shadow-xs transition hover:border-emerald-300 hover:bg-emerald-50 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50"
         >
           <div className="flex items-center gap-3">

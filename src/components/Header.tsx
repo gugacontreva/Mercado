@@ -1,5 +1,6 @@
 import {
   ClipboardList,
+  Coffee,
   Moon,
   PackagePlus,
   RefreshCw,
@@ -14,6 +15,7 @@ interface HeaderProps {
   onTabChange: (tab: TabId) => void;
   totalProductsCount: number;
   toBuyCount: number;
+  cafeToBuyCount: number;
   isGas: boolean;
   isSyncing: boolean;
   onRefresh: () => void;
@@ -26,6 +28,7 @@ export function Header({
   onTabChange,
   totalProductsCount,
   toBuyCount,
+  cafeToBuyCount,
   isGas,
   isSyncing,
   onRefresh,
@@ -35,23 +38,40 @@ export function Header({
   const tabs: {
     id: TabId;
     label: string;
+    mobileLabel: string;
     icon: typeof PackagePlus;
     badge?: number;
-    highlightBadge?: boolean;
+    badgeTone?: 'emerald' | 'amber' | 'neutral';
   }[] = [
-    { id: 'produtos', label: 'Produtos', icon: PackagePlus },
+    {
+      id: 'produtos',
+      label: 'Produtos',
+      mobileLabel: 'Produtos',
+      icon: PackagePlus,
+    },
     {
       id: 'lista',
       label: 'Lista de Compras',
+      mobileLabel: 'Lista',
       icon: ClipboardList,
       badge: totalProductsCount,
+      badgeTone: 'neutral',
     },
     {
       id: 'precisa-comprar',
       label: 'Precisa Comprar',
+      mobileLabel: 'Comprar',
       icon: ShoppingCart,
       badge: toBuyCount,
-      highlightBadge: true,
+      badgeTone: 'emerald',
+    },
+    {
+      id: 'cota-cafe',
+      label: 'Cota do Café',
+      mobileLabel: 'Cota Café',
+      icon: Coffee,
+      badge: cafeToBuyCount,
+      badgeTone: 'amber',
     },
   ];
 
@@ -81,23 +101,34 @@ export function Header({
                 </span>
               </div>
               <p className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
-                Cadastre produtos, marque o que precisa comprar e risque no mercado
+                Mercado e Cota do Café integrados à planilha
               </p>
             </div>
           </div>
 
-          <nav className="hidden items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800 md:flex">
+          <nav className="hidden items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800 lg:flex">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
+              const badgeClass =
+                tab.badgeTone === 'emerald'
+                  ? 'bg-emerald-600 text-white'
+                  : tab.badgeTone === 'amber'
+                  ? 'bg-amber-600 text-white'
+                  : isActive
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                  : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => onTabChange(tab.id)}
-                  className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition xl:text-sm ${
                     isActive
-                      ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
+                      ? tab.id === 'cota-cafe'
+                        ? 'bg-white text-amber-700 shadow-xs dark:bg-slate-900 dark:text-amber-400'
+                        : 'bg-white text-emerald-700 shadow-xs dark:bg-slate-900 dark:text-emerald-400'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
@@ -105,13 +136,7 @@ export function Header({
                   <span>{tab.label}</span>
                   {tab.badge !== undefined && tab.badge > 0 && (
                     <span
-                      className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-                        tab.highlightBadge
-                          ? 'bg-emerald-600 text-white'
-                          : isActive
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                      }`}
+                      className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}
                     >
                       {tab.badge}
                     </span>
@@ -154,12 +179,17 @@ export function Header({
         </div>
       </header>
 
-      {/* Navegação mobile inferior */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
-        <div className="grid grid-cols-3">
+      {/* Navegação mobile/tablet inferior */}
+      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 lg:hidden">
+        <div className="grid grid-cols-4">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
+            const activeColor =
+              tab.id === 'cota-cafe'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-emerald-600 dark:text-emerald-400';
+
             return (
               <button
                 key={tab.id}
@@ -167,7 +197,7 @@ export function Header({
                 onClick={() => onTabChange(tab.id)}
                 className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium transition ${
                   isActive
-                    ? 'text-emerald-600 dark:text-emerald-400'
+                    ? activeColor
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
@@ -176,8 +206,10 @@ export function Header({
                   {tab.badge !== undefined && tab.badge > 0 && (
                     <span
                       className={`absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
-                        tab.highlightBadge
+                        tab.badgeTone === 'emerald'
                           ? 'bg-emerald-600 text-white'
+                          : tab.badgeTone === 'amber'
+                          ? 'bg-amber-600 text-white'
                           : 'bg-slate-700 text-white dark:bg-slate-600'
                       }`}
                     >
@@ -185,7 +217,7 @@ export function Header({
                     </span>
                   )}
                 </div>
-                <span>{tab.label}</span>
+                <span>{tab.mobileLabel}</span>
               </button>
             );
           })}

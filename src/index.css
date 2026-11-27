@@ -21,3 +21,20 @@
     -moz-appearance: textfield;
   }
 }
+
+@keyframes react-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.react-logo-spin {
+  animation: react-logo-spin 10s linear infinite;
+}
+
+.group:hover .react-logo-spin {
+  animation-duration: 3s;
+}

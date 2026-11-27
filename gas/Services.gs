@@ -1,5 +1,5 @@
 /**
- * Regras de negócio da aplicação Meu Mercado.
+ * Regras de negócio da aplicação Nosso Mercado Pepe (Mercado e Cota do Café).
  */
 
 function normalizeProduct_(raw) {
@@ -19,13 +19,20 @@ function normalizeProduct_(raw) {
 }
 
 /**
- * Lista todos os produtos cadastrados em ordem alfabética.
- * @return {Array<Object>}
+ * Carrega simultaneamente os produtos de Mercado e Cota do Café.
+ * @return {{mercado: Array<Object>, cafe: Array<Object>}}
  */
-function getProducts_() {
+function getAllData_() {
   const ss = getSpreadsheet_();
   ensureSchema_(ss);
-  return readAllObjects_(ss, SHEETS.PRODUTOS)
+  return {
+    mercado: readNormalizedProducts_(ss, SHEETS.PRODUTOS),
+    cafe: readNormalizedProducts_(ss, SHEETS.COTA_CAFE),
+  };
+}
+
+function readNormalizedProducts_(ss, sheetName) {
+  return readAllObjects_(ss, sheetName)
     .map(normalizeProduct_)
     .filter(function (p) {
       return p.id && p.nome;
@@ -36,22 +43,36 @@ function getProducts_() {
 }
 
 /**
+ * Lista todos os produtos cadastrados no escopo informado em ordem alfabética.
+ * @param {string=} scope
+ * @return {Array<Object>}
+ */
+function getProducts_(scope) {
+  const ss = getSpreadsheet_();
+  ensureSchema_(ss);
+  const sheetName = resolveSheetName_(scope);
+  return readNormalizedProducts_(ss, sheetName);
+}
+
+/**
  * Cadastra um novo produto com preço e mercado da última compra.
  * @param {Object} payload
+ * @param {string=} scope
  * @return {Object}
  */
-function addProduct_(payload) {
+function addProduct_(payload, scope) {
   const nome = String((payload && payload.nome) || '').trim();
   if (!nome) {
     throw new Error('O nome do produto é obrigatório.');
   }
 
   const ss = getSpreadsheet_();
+  const sheetName = resolveSheetName_(scope);
   const now = new Date().toISOString();
   const precisaComprar = Boolean(payload && toBoolean_(payload.precisaComprar));
 
   const product = normalizeProduct_({
-    id: generateId_('prod'),
+    id: generateId_(scope === 'cafe' ? 'cafe' : 'prod'),
     nome: nome,
     preco: payload ? payload.preco : 0,
     mercado: (payload && payload.mercado) || '',
@@ -61,7 +82,7 @@ function addProduct_(payload) {
     atualizadoEm: now,
   });
 
-  appendObject_(ss, SHEETS.PRODUTOS, product);
+  appendObject_(ss, sheetName, product);
   return product;
 }
 
@@ -69,17 +90,19 @@ function addProduct_(payload) {
  * Atualiza parcialmente um produto (preço, mercado, nome, precisaComprar, comprado).
  * @param {string} id
  * @param {Object} payload
+ * @param {string=} scope
  * @return {Object}
  */
-function updateProduct_(id, payload) {
+function updateProduct_(id, payload, scope) {
   if (!id) {
     throw new Error('ID do produto é obrigatório.');
   }
 
   const ss = getSpreadsheet_();
+  const sheetName = resolveSheetName_(scope);
   const now = new Date().toISOString();
 
-  const updated = updateRowById_(ss, SHEETS.PRODUTOS, id, function (currentRaw) {
+  const updated = updateRowById_(ss, sheetName, id, function (currentRaw) {
     const current = normalizeProduct_(currentRaw);
     const nextNome =
       payload && payload.nome !== undefined
@@ -128,29 +151,33 @@ function updateProduct_(id, payload) {
 /**
  * Remove um produto cadastrado pelo ID.
  * @param {string} id
+ * @param {string=} scope
  * @return {Object}
  */
-function deleteProduct_(id) {
+function deleteProduct_(id, scope) {
   if (!id) {
     throw new Error('ID do produto é obrigatório.');
   }
   const ss = getSpreadsheet_();
-  const removed = deleteRowById_(ss, SHEETS.PRODUTOS, id);
+  const sheetName = resolveSheetName_(scope);
+  const removed = deleteRowById_(ss, sheetName, id);
   return { id: id, removed: removed };
 }
 
 /**
  * Desmarca precisaComprar e comprado de todos os itens já riscados (comprados),
  * mantendo os produtos salvos no catálogo.
+ * @param {string=} scope
  * @return {Object}
  */
-function clearPurchasedFlags_() {
+function clearPurchasedFlags_(scope) {
   const ss = getSpreadsheet_();
+  const sheetName = resolveSheetName_(scope);
   const now = new Date().toISOString();
 
   const updatedCount = updateRowsByPredicate_(
     ss,
-    SHEETS.PRODUTOS,
+    sheetName,
     function (row) {
       return toBoolean_(row.precisaComprar) && toBoolean_(row.comprado);
     },
@@ -171,6 +198,6 @@ function clearPurchasedFlags_() {
 
   return {
     updatedCount: updatedCount,
-    produtos: getProducts_(),
+    produtos: readNormalizedProducts_(ss, sheetName),
   };
 }

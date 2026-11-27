@@ -5,25 +5,27 @@ import {
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
-import type { Produto, TabId } from '../types/market';
+import type { Produto } from '../types/market';
 import { formatBRL } from '../utils/format';
 
 interface ToBuyTableViewProps {
   produtos: Produto[];
   onToggleBought: (produto: Produto) => Promise<void>;
   onEditProduct: (produto: Produto) => void;
-  onRemoveFromToBuy: (produto: Produto) => Promise<void>;
+  onRequestRemoveFromToBuy: (produto: Produto) => void;
   onClearPurchased: () => Promise<void>;
-  onNavigate: (tab: TabId) => void;
+  onGoToList: () => void;
+  title?: string;
 }
 
 export function ToBuyTableView({
   produtos,
   onToggleBought,
   onEditProduct,
-  onRemoveFromToBuy,
+  onRequestRemoveFromToBuy,
   onClearPurchased,
-  onNavigate,
+  onGoToList,
+  title = 'Produtos que Precisam Comprar',
 }: ToBuyTableViewProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -60,16 +62,6 @@ export function ToBuyTableView({
     }
   };
 
-  const handleRemove = async (prod: Produto) => {
-    if (busyId) return;
-    setBusyId(prod.id);
-    try {
-      await onRemoveFromToBuy(prod);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const handleClearPurchased = async () => {
     if (clearing || stats.boughtCount === 0) return;
     setClearing(true);
@@ -81,7 +73,7 @@ export function ToBuyTableView({
   };
 
   return (
-    <div className="space-y-4 pb-20 md:pb-8">
+    <div className="space-y-4">
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -115,7 +107,7 @@ export function ToBuyTableView({
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Produtos que Precisam Comprar
+            {title}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Marque o checkbox para riscar a linha toda. Encontrou um preço melhor? Clique em{' '}
@@ -148,11 +140,11 @@ export function ToBuyTableView({
           </h3>
           <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
             Vá até a <strong>Lista de Compras</strong> e marque a coluna{' '}
-            <em>Precisa comprar</em> nos itens que estão faltando em casa.
+            <em>Precisa comprar</em> nos itens que estão faltando.
           </p>
           <button
             type="button"
-            onClick={() => onNavigate('lista')}
+            onClick={onGoToList}
             className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
           >
             Ir para Lista de Compras
@@ -243,7 +235,7 @@ export function ToBuyTableView({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => void handleRemove(prod)}
+                            onClick={() => onRequestRemoveFromToBuy(prod)}
                             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                             title="Tirar de Precisa Comprar"
                           >

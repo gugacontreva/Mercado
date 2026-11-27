@@ -20,40 +20,46 @@ function executeApi_(fn) {
   }
 }
 
-function apiGetProducts() {
+function apiGetAllData() {
   return executeApi_(function () {
-    return getProducts_();
+    return getAllData_();
   });
 }
 
-function apiAddProduct(payload) {
+function apiGetProducts(scope) {
+  return executeApi_(function () {
+    return getProducts_(scope);
+  });
+}
+
+function apiAddProduct(payload, scope) {
   return executeApi_(function () {
     return withLock_(function () {
-      return addProduct_(payload);
+      return addProduct_(payload, scope);
     });
   });
 }
 
-function apiUpdateProduct(id, payload) {
+function apiUpdateProduct(id, payload, scope) {
   return executeApi_(function () {
     return withLock_(function () {
-      return updateProduct_(id, payload);
+      return updateProduct_(id, payload, scope);
     });
   });
 }
 
-function apiDeleteProduct(id) {
+function apiDeleteProduct(id, scope) {
   return executeApi_(function () {
     return withLock_(function () {
-      return deleteProduct_(id);
+      return deleteProduct_(id, scope);
     });
   });
 }
 
-function apiClearPurchasedFlags() {
+function apiClearPurchasedFlags(scope) {
   return executeApi_(function () {
     return withLock_(function () {
-      return clearPurchasedFlags_();
+      return clearPurchasedFlags_(scope);
     });
   });
 }

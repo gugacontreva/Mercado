@@ -1,6 +1,6 @@
 # Nosso Mercado Pepe — Gerenciador de Compras
 
-Aplicação web em **React + TypeScript + Tailwind CSS** (com suporte a tema claro e escuro) empacotada para rodar diretamente no **Google Apps Script (`HtmlService`)**, usando o Google Sheets como banco de dados e com deploy automatizado via **GitHub Actions + Clasp**.
+Aplicação web em **React + TypeScript + Tailwind CSS** (com tema claro/escuro e rodapé animado com o logo React) empacotada para rodar diretamente no **Google Apps Script (`HtmlService`)**, usando o Google Sheets como banco de dados e com deploy automatizado via **GitHub Actions + Clasp**.
 
 ## Funcionalidades
 
@@ -9,13 +9,14 @@ Aplicação web em **React + TypeScript + Tailwind CSS** (com suporte a tema cla
 3. **Precisa Comprar**: tabela filtrada apenas com os itens marcados em *Precisa comprar*, contendo:
    - Checkbox **Comprado** que risca a linha inteira ao selecionar.
    - Botão **Editar** para atualizar preço e mercado caso encontre um valor melhor.
-   - Botão para concluir os itens riscados mantendo os produtos salvos no catálogo.
-4. **Caixa Modal de Avisos (`AlertModal`)**: exibe mensagens de erro e confirmação de todas as ações com botão **Fechar**.
+   - Botão **Concluir itens riscados** (com confirmação em modal) mantendo os produtos salvos no catálogo.
+4. **Cota do Café**: aba separada com exatamente as mesmas funções do sistema (`Produtos`, `Lista de Compras` e `Precisa Comprar`), persistida em uma aba própria na planilha (`CotaCafe`).
+5. **Modais Customizados (`ConfirmModal` e `AlertModal`)**: todas as advertências, confirmações de exclusão/remoção e avisos de ação/erro usam caixas modais próprias da aplicação, sem diálogos nativos do navegador.
 
 ## Planilha (Banco de Dados)
 
 - **ID da Planilha**: `1W5KwS3z54ISDHtXDWQfuSHtH-0GeZD2Ga54UZD_B7T0`
-- Aba `Produtos` com as colunas: `id`, `nome`, `preco`, `mercado`, `precisaComprar`, `comprado`, `criadoEm`, `atualizadoEm` (criada e migrada automaticamente por `gas/Config.gs`).
+- Abas `Produtos` e `CotaCafe` criadas automaticamente por `gas/Config.gs` com as colunas: `id`, `nome`, `preco`, `mercado`, `precisaComprar`, `comprado`, `criadoEm`, `atualizadoEm`.
 
 ## Desenvolvimento Local
 

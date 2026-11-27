@@ -1,6 +1,8 @@
 import type {
   AddProductPayload,
+  AllDataResponse,
   ClearPurchasedResult,
+  DataScope,
   Produto,
   UpdateProductPayload,
 } from '../types/market';
@@ -86,38 +88,61 @@ async function delayLocal<T>(fn: () => T): Promise<T> {
 }
 
 export const gasApi = {
-  getProducts(): Promise<Produto[]> {
+  getAllData(): Promise<AllDataResponse> {
     if (isGasEnvironment()) {
-      return callGas<Produto[]>('apiGetProducts');
+      return callGas<AllDataResponse>('apiGetAllData');
     }
-    return delayLocal(() => mockStore.getProducts());
+    return delayLocal(() => mockStore.getAllData());
   },
 
-  addProduct(payload: AddProductPayload): Promise<Produto> {
+  getProducts(scope: DataScope = 'mercado'): Promise<Produto[]> {
     if (isGasEnvironment()) {
-      return callGas<Produto>('apiAddProduct', payload);
+      return callGas<Produto[]>('apiGetProducts', scope);
     }
-    return delayLocal(() => mockStore.addProduct(payload));
+    return delayLocal(() => mockStore.getProducts(scope));
   },
 
-  updateProduct(id: string, payload: UpdateProductPayload): Promise<Produto> {
+  addProduct(
+    payload: AddProductPayload,
+    scope: DataScope = 'mercado'
+  ): Promise<Produto> {
     if (isGasEnvironment()) {
-      return callGas<Produto>('apiUpdateProduct', id, payload);
+      return callGas<Produto>('apiAddProduct', payload, scope);
     }
-    return delayLocal(() => mockStore.updateProduct(id, payload));
+    return delayLocal(() => mockStore.addProduct(payload, scope));
   },
 
-  deleteProduct(id: string): Promise<{ id: string; removed: boolean }> {
+  updateProduct(
+    id: string,
+    payload: UpdateProductPayload,
+    scope: DataScope = 'mercado'
+  ): Promise<Produto> {
     if (isGasEnvironment()) {
-      return callGas<{ id: string; removed: boolean }>('apiDeleteProduct', id);
+      return callGas<Produto>('apiUpdateProduct', id, payload, scope);
     }
-    return delayLocal(() => mockStore.deleteProduct(id));
+    return delayLocal(() => mockStore.updateProduct(id, payload, scope));
   },
 
-  clearPurchasedFlags(): Promise<ClearPurchasedResult> {
+  deleteProduct(
+    id: string,
+    scope: DataScope = 'mercado'
+  ): Promise<{ id: string; removed: boolean }> {
     if (isGasEnvironment()) {
-      return callGas<ClearPurchasedResult>('apiClearPurchasedFlags');
+      return callGas<{ id: string; removed: boolean }>(
+        'apiDeleteProduct',
+        id,
+        scope
+      );
     }
-    return delayLocal(() => mockStore.clearPurchasedFlags());
+    return delayLocal(() => mockStore.deleteProduct(id, scope));
+  },
+
+  clearPurchasedFlags(
+    scope: DataScope = 'mercado'
+  ): Promise<ClearPurchasedResult> {
+    if (isGasEnvironment()) {
+      return callGas<ClearPurchasedResult>('apiClearPurchasedFlags', scope);
+    }
+    return delayLocal(() => mockStore.clearPurchasedFlags(scope));
   },
 };

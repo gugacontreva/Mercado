@@ -1,18 +1,80 @@
 import type {
   AddProductPayload,
+  AllDataResponse,
   ClearPurchasedResult,
+  DataScope,
   Produto,
   UpdateProductPayload,
 } from '../types/market';
 
-const STORAGE_KEY = 'meu_mercado_produtos_v2';
+const STORAGE_KEYS: Record<DataScope, string> = {
+  mercado: 'meu_mercado_produtos_v2',
+  cafe: 'nosso_mercado_cota_cafe_v1',
+};
 
-function genId(): string {
-  return `prod_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+function genId(scope: DataScope): string {
+  const prefix = scope === 'cafe' ? 'cafe' : 'prod';
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function createSeedProducts(): Produto[] {
+function createSeedProducts(scope: DataScope): Produto[] {
   const now = new Date().toISOString();
+
+  if (scope === 'cafe') {
+    return [
+      {
+        id: 'cafe_seed_1',
+        nome: 'Café Torrado e Moído (500g)',
+        preco: 22.9,
+        mercado: 'Carrefour',
+        precisaComprar: true,
+        comprado: false,
+        criadoEm: now,
+        atualizadoEm: now,
+      },
+      {
+        id: 'cafe_seed_2',
+        nome: 'Açúcar Refinado (1kg)',
+        preco: 4.99,
+        mercado: 'Atacadão',
+        precisaComprar: true,
+        comprado: false,
+        criadoEm: now,
+        atualizadoEm: now,
+      },
+      {
+        id: 'cafe_seed_3',
+        nome: 'Filtro de Papel nº 103 (30un)',
+        preco: 6.49,
+        mercado: 'Assaí',
+        precisaComprar: false,
+        comprado: false,
+        criadoEm: now,
+        atualizadoEm: now,
+      },
+      {
+        id: 'cafe_seed_4',
+        nome: 'Leite Integral (1L)',
+        preco: 4.89,
+        mercado: 'Carrefour',
+        precisaComprar: false,
+        comprado: false,
+        criadoEm: now,
+        atualizadoEm: now,
+      },
+      {
+        id: 'cafe_seed_5',
+        nome: 'Biscoito Cream Cracker',
+        preco: 5.79,
+        mercado: 'Atacadão',
+        precisaComprar: false,
+        comprado: false,
+        criadoEm: now,
+        atualizadoEm: now,
+      },
+    ].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
   return [
     {
       id: 'prod_seed_1',
@@ -56,9 +118,9 @@ function createSeedProducts(): Produto[] {
     },
     {
       id: 'prod_seed_5',
-      nome: 'Café Torrado e Moído (500g)',
-      preco: 22.9,
-      mercado: 'Carrefour',
+      nome: 'Detergente Líquido',
+      preco: 2.79,
+      mercado: 'Assaí',
       precisaComprar: false,
       comprado: false,
       criadoEm: now,
@@ -67,9 +129,10 @@ function createSeedProducts(): Produto[] {
   ].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-function loadProducts(): Produto[] {
+function loadProducts(scope: DataScope): Produto[] {
+  const key = STORAGE_KEYS[scope];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw) as Produto[];
       if (Array.isArray(parsed)) {
@@ -79,32 +142,39 @@ function loadProducts(): Produto[] {
   } catch {
     // ignore storage read error
   }
-  const seeded = createSeedProducts();
-  saveProducts(seeded);
+  const seeded = createSeedProducts(scope);
+  saveProducts(scope, seeded);
   return seeded;
 }
 
-function saveProducts(produtos: Produto[]): void {
+function saveProducts(scope: DataScope, produtos: Produto[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(produtos));
+    localStorage.setItem(STORAGE_KEYS[scope], JSON.stringify(produtos));
   } catch {
     // ignore storage write error
   }
 }
 
 export const mockStore = {
-  getProducts(): Produto[] {
-    return loadProducts();
+  getAllData(): AllDataResponse {
+    return {
+      mercado: loadProducts('mercado'),
+      cafe: loadProducts('cafe'),
+    };
   },
 
-  addProduct(payload: AddProductPayload): Produto {
+  getProducts(scope: DataScope = 'mercado'): Produto[] {
+    return loadProducts(scope);
+  },
+
+  addProduct(payload: AddProductPayload, scope: DataScope = 'mercado'): Produto {
     const nome = payload.nome.trim();
     if (!nome) throw new Error('O nome do produto é obrigatório.');
 
-    const list = loadProducts();
+    const list = loadProducts(scope);
     const now = new Date().toISOString();
     const created: Produto = {
-      id: genId(),
+      id: genId(scope),
       nome,
       preco: Math.max(0, Math.round((payload.preco || 0) * 100) / 100),
       mercado: (payload.mercado || '').trim(),
@@ -116,12 +186,16 @@ export const mockStore = {
 
     list.push(created);
     list.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    saveProducts(list);
+    saveProducts(scope, list);
     return created;
   },
 
-  updateProduct(id: string, payload: UpdateProductPayload): Produto {
-    const list = loadProducts();
+  updateProduct(
+    id: string,
+    payload: UpdateProductPayload,
+    scope: DataScope = 'mercado'
+  ): Produto {
+    const list = loadProducts(scope);
     const idx = list.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error('Produto não encontrado.');
 
@@ -156,19 +230,22 @@ export const mockStore = {
 
     list[idx] = updated;
     list.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    saveProducts(list);
+    saveProducts(scope, list);
     return updated;
   },
 
-  deleteProduct(id: string): { id: string; removed: boolean } {
-    const list = loadProducts();
+  deleteProduct(
+    id: string,
+    scope: DataScope = 'mercado'
+  ): { id: string; removed: boolean } {
+    const list = loadProducts(scope);
     const next = list.filter((p) => p.id !== id);
-    saveProducts(next);
+    saveProducts(scope, next);
     return { id, removed: next.length < list.length };
   },
 
-  clearPurchasedFlags(): ClearPurchasedResult {
-    const list = loadProducts();
+  clearPurchasedFlags(scope: DataScope = 'mercado'): ClearPurchasedResult {
+    const list = loadProducts(scope);
     const now = new Date().toISOString();
     let updatedCount = 0;
 
@@ -185,7 +262,7 @@ export const mockStore = {
       return p;
     });
 
-    saveProducts(next);
+    saveProducts(scope, next);
     return { updatedCount, produtos: next };
   },
 };

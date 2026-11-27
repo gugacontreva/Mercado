@@ -1,4 +1,6 @@
-export type TabId = 'produtos' | 'lista' | 'precisa-comprar';
+export type SubTabId = 'produtos' | 'lista' | 'precisa-comprar';
+export type TabId = SubTabId | 'cota-cafe';
+export type DataScope = 'mercado' | 'cafe';
 
 export interface Produto {
   id: string;
@@ -9,6 +11,11 @@ export interface Produto {
   comprado: boolean;
   criadoEm: string;
   atualizadoEm: string;
+}
+
+export interface AllDataResponse {
+  mercado: Produto[];
+  cafe: Produto[];
 }
 
 export interface AddProductPayload {
@@ -35,4 +42,12 @@ export interface AlertModalState {
   type: 'success' | 'error' | 'info';
   title: string;
   message: string;
+}
+
+export interface ConfirmModalState {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  variant?: 'danger' | 'primary';
+  onConfirm: () => Promise<void> | void;
 }

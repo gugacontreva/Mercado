@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertModal } from './components/AlertModal';
+import { ConfirmModal } from './components/ConfirmModal';
+import { CotaCafeView } from './components/CotaCafeView';
 import { EditProductModal } from './components/EditProductModal';
+import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { ProductFormView } from './components/ProductFormView';
 import { ShoppingListTableView } from './components/ShoppingListTableView';
@@ -9,6 +12,8 @@ import { gasApi, isGasEnvironment } from './services/gasApi';
 import type {
   AddProductPayload,
   AlertModalState,
+  ConfirmModalState,
+  DataScope,
   Produto,
   TabId,
   UpdateProductPayload,
@@ -43,9 +48,15 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
 
-  const [produtos, setProdutos] = useState<Produto[]>([]);
-  const [editingProduct, setEditingProduct] = useState<Produto | null>(null);
+  const [mercadoProdutos, setMercadoProdutos] = useState<Produto[]>([]);
+  const [cafeProdutos, setCafeProdutos] = useState<Produto[]>([]);
+
+  const [editingTarget, setEditingTarget] = useState<{
+    produto: Produto;
+    scope: DataScope;
+  } | null>(null);
   const [alertModal, setAlertModal] = useState<AlertModalState | null>(null);
+  const [confirmModal, setConfirmModal] = useState<ConfirmModalState | null>(null);
 
   const isGas = useMemo(() => isGasEnvironment(), []);
 
@@ -69,7 +80,7 @@ export default function App() {
     []
   );
 
-  const loadProducts = useCallback(
+  const loadAllData = useCallback(
     async (manualRefresh = false) => {
       if (manualRefresh) {
         setSyncing(true);
@@ -78,13 +89,14 @@ export default function App() {
       }
 
       try {
-        const list = await gasApi.getProducts();
-        setProdutos(list);
+        const data = await gasApi.getAllData();
+        setMercadoProdutos(data.mercado);
+        setCafeProdutos(data.cafe);
         if (manualRefresh) {
           showAlert(
             'success',
             'Dados sincronizados',
-            `Planilha atualizada com sucesso (${list.length} produtos carregados).`
+            `Planilha atualizada (${data.mercado.length} itens no Mercado e ${data.cafe.length} na Cota do Café).`
           );
         }
       } catch (err) {
@@ -104,26 +116,40 @@ export default function App() {
   );
 
   useEffect(() => {
-    void loadProducts(false);
-  }, [loadProducts]);
+    void loadAllData(false);
+  }, [loadAllData]);
 
-  const toBuyCount = useMemo(
-    () => produtos.filter((p) => p.precisaComprar).length,
-    [produtos]
+  const mercadoToBuyCount = useMemo(
+    () => mercadoProdutos.filter((p) => p.precisaComprar).length,
+    [mercadoProdutos]
+  );
+
+  const cafeToBuyCount = useMemo(
+    () => cafeProdutos.filter((p) => p.precisaComprar).length,
+    [cafeProdutos]
   );
 
   const knownMarkets = useMemo(() => {
     const set = new Set<string>();
-    for (const p of produtos) {
+    for (const p of [...mercadoProdutos, ...cafeProdutos]) {
       if (p.mercado.trim()) set.add(p.mercado.trim());
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [produtos]);
+  }, [mercadoProdutos, cafeProdutos]);
 
-  const handleAddProduct = async (payload: AddProductPayload): Promise<boolean> => {
+  const getStatePair = (scope: DataScope) =>
+    scope === 'cafe'
+      ? { list: cafeProdutos, setList: setCafeProdutos }
+      : { list: mercadoProdutos, setList: setMercadoProdutos };
+
+  const handleAddProduct = async (
+    payload: AddProductPayload,
+    scope: DataScope
+  ): Promise<boolean> => {
+    const { setList } = getStatePair(scope);
     try {
-      const created = await gasApi.addProduct(payload);
-      setProdutos((prev) =>
+      const created = await gasApi.addProduct(payload, scope);
+      setList((prev) =>
         [...prev, created].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
       );
       showAlert(
@@ -146,11 +172,12 @@ export default function App() {
     }
   };
 
-  const handleToggleNeedsBuy = async (prod: Produto) => {
+  const handleToggleNeedsBuy = async (prod: Produto, scope: DataScope) => {
+    const { list, setList } = getStatePair(scope);
     const nextValue = !prod.precisaComprar;
-    const previous = produtos;
+    const previous = list;
 
-    setProdutos((prev) =>
+    setList((prev) =>
       prev.map((p) =>
         p.id === prod.id
           ? {
@@ -163,14 +190,14 @@ export default function App() {
     );
 
     try {
-      const updated = await gasApi.updateProduct(prod.id, {
-        precisaComprar: nextValue,
-      });
-      setProdutos((prev) =>
-        prev.map((p) => (p.id === prod.id ? updated : p))
+      const updated = await gasApi.updateProduct(
+        prod.id,
+        { precisaComprar: nextValue },
+        scope
       );
+      setList((prev) => prev.map((p) => (p.id === prod.id ? updated : p)));
     } catch (err) {
-      setProdutos(previous);
+      setList(previous);
       showAlert(
         'error',
         'Erro ao atualizar produto',
@@ -179,23 +206,24 @@ export default function App() {
     }
   };
 
-  const handleToggleBought = async (prod: Produto) => {
+  const handleToggleBought = async (prod: Produto, scope: DataScope) => {
+    const { list, setList } = getStatePair(scope);
     const nextBought = !prod.comprado;
-    const previous = produtos;
+    const previous = list;
 
-    setProdutos((prev) =>
+    setList((prev) =>
       prev.map((p) => (p.id === prod.id ? { ...p, comprado: nextBought } : p))
     );
 
     try {
-      const updated = await gasApi.updateProduct(prod.id, {
-        comprado: nextBought,
-      });
-      setProdutos((prev) =>
-        prev.map((p) => (p.id === prod.id ? updated : p))
+      const updated = await gasApi.updateProduct(
+        prod.id,
+        { comprado: nextBought },
+        scope
       );
+      setList((prev) => prev.map((p) => (p.id === prod.id ? updated : p)));
     } catch (err) {
-      setProdutos(previous);
+      setList(previous);
       showAlert(
         'error',
         'Erro ao riscar item',
@@ -205,9 +233,13 @@ export default function App() {
   };
 
   const handleSaveEdit = async (id: string, payload: UpdateProductPayload) => {
+    if (!editingTarget) return;
+    const { scope } = editingTarget;
+    const { setList } = getStatePair(scope);
+
     try {
-      const updated = await gasApi.updateProduct(id, payload);
-      setProdutos((prev) =>
+      const updated = await gasApi.updateProduct(id, payload, scope);
+      setList((prev) =>
         prev
           .map((p) => (p.id === id ? updated : p))
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -229,60 +261,86 @@ export default function App() {
     }
   };
 
-  const handleDeleteProduct = async (prod: Produto) => {
-    const previous = produtos;
-    setProdutos((prev) => prev.filter((p) => p.id !== prod.id));
-    try {
-      await gasApi.deleteProduct(prod.id);
-      showAlert(
-        'info',
-        'Produto excluído',
-        `"${prod.nome}" foi removido permanentemente do cadastro.`
-      );
-    } catch (err) {
-      setProdutos(previous);
-      showAlert(
-        'error',
-        'Erro ao excluir produto',
-        err instanceof Error ? err.message : 'Não foi possível excluir o produto.'
-      );
-    }
+  const requestDeleteProduct = (prod: Produto, scope: DataScope) => {
+    setConfirmModal({
+      title: 'Excluir produto',
+      message: `Deseja excluir "${prod.nome}" da lista de produtos? Esta ação não pode ser desfeita.`,
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+      onConfirm: async () => {
+        const { list, setList } = getStatePair(scope);
+        const previous = list;
+        setList((prev) => prev.filter((p) => p.id !== prod.id));
+        try {
+          await gasApi.deleteProduct(prod.id, scope);
+          showAlert(
+            'info',
+            'Produto excluído',
+            `"${prod.nome}" foi removido permanentemente do cadastro.`
+          );
+        } catch (err) {
+          setList(previous);
+          showAlert(
+            'error',
+            'Erro ao excluir produto',
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível excluir o produto.'
+          );
+        }
+      },
+    });
   };
 
-  const handleRemoveFromToBuy = async (prod: Produto) => {
-    const previous = produtos;
-    setProdutos((prev) =>
-      prev.map((p) =>
-        p.id === prod.id ? { ...p, precisaComprar: false, comprado: false } : p
-      )
-    );
-    try {
-      const updated = await gasApi.updateProduct(prod.id, {
-        precisaComprar: false,
-        comprado: false,
-      });
-      setProdutos((prev) =>
-        prev.map((p) => (p.id === prod.id ? updated : p))
-      );
-      showAlert(
-        'info',
-        'Item retirado da compra',
-        `"${updated.nome}" foi removido da lista "Precisa Comprar", mas continua salvo no cadastro.`
-      );
-    } catch (err) {
-      setProdutos(previous);
-      showAlert(
-        'error',
-        'Erro ao remover item',
-        err instanceof Error ? err.message : 'Não foi possível remover o item.'
-      );
-    }
+  const requestRemoveFromToBuy = (prod: Produto, scope: DataScope) => {
+    setConfirmModal({
+      title: 'Retirar de Precisa Comprar',
+      message: `Deseja retirar "${prod.nome}" de Precisa Comprar? O produto continuará salvo na Lista de Compras.`,
+      confirmLabel: 'Retirar',
+      variant: 'danger',
+      onConfirm: async () => {
+        const { list, setList } = getStatePair(scope);
+        const previous = list;
+        setList((prev) =>
+          prev.map((p) =>
+            p.id === prod.id
+              ? { ...p, precisaComprar: false, comprado: false }
+              : p
+          )
+        );
+        try {
+          const updated = await gasApi.updateProduct(
+            prod.id,
+            { precisaComprar: false, comprado: false },
+            scope
+          );
+          setList((prev) =>
+            prev.map((p) => (p.id === prod.id ? updated : p))
+          );
+          showAlert(
+            'info',
+            'Item retirado da compra',
+            `"${updated.nome}" foi removido da lista "Precisa Comprar", mas continua salvo no cadastro.`
+          );
+        } catch (err) {
+          setList(previous);
+          showAlert(
+            'error',
+            'Erro ao remover item',
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível remover o item.'
+          );
+        }
+      },
+    });
   };
 
-  const handleClearPurchased = async () => {
+  const handleClearPurchased = async (scope: DataScope) => {
+    const { setList } = getStatePair(scope);
     try {
-      const result = await gasApi.clearPurchasedFlags();
-      setProdutos(result.produtos);
+      const result = await gasApi.clearPurchasedFlags(scope);
+      setList(result.produtos);
       showAlert(
         'success',
         'Lista limpa com sucesso',
@@ -304,20 +362,21 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <Header
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        totalProductsCount={produtos.length}
-        toBuyCount={toBuyCount}
+        totalProductsCount={mercadoProdutos.length}
+        toBuyCount={mercadoToBuyCount}
+        cafeToBuyCount={cafeToBuyCount}
         isGas={isGas}
         isSyncing={syncing}
-        onRefresh={() => void loadProducts(true)}
+        onRefresh={() => void loadAllData(true)}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
 
-      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-8 sm:px-6">
         {loading ? (
           <div className="space-y-4">
             <div className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
@@ -330,43 +389,79 @@ export default function App() {
           <>
             {activeTab === 'produtos' && (
               <ProductFormView
-                totalProductsCount={produtos.length}
-                toBuyCount={toBuyCount}
+                totalProductsCount={mercadoProdutos.length}
+                toBuyCount={mercadoToBuyCount}
                 knownMarkets={knownMarkets}
-                onAddProduct={handleAddProduct}
-                onNavigate={setActiveTab}
+                onAddProduct={(payload) => handleAddProduct(payload, 'mercado')}
+                onGoToList={() => setActiveTab('lista')}
+                onGoToToBuy={() => setActiveTab('precisa-comprar')}
               />
             )}
 
             {activeTab === 'lista' && (
               <ShoppingListTableView
-                produtos={produtos}
-                onToggleNeedsBuy={handleToggleNeedsBuy}
-                onEditProduct={setEditingProduct}
-                onDeleteProduct={handleDeleteProduct}
-                onNavigate={setActiveTab}
+                produtos={mercadoProdutos}
+                onToggleNeedsBuy={(prod) => handleToggleNeedsBuy(prod, 'mercado')}
+                onEditProduct={(produto) =>
+                  setEditingTarget({ produto, scope: 'mercado' })
+                }
+                onRequestDeleteProduct={(prod) =>
+                  requestDeleteProduct(prod, 'mercado')
+                }
+                onGoToToBuy={() => setActiveTab('precisa-comprar')}
               />
             )}
 
             {activeTab === 'precisa-comprar' && (
               <ToBuyTableView
-                produtos={produtos}
-                onToggleBought={handleToggleBought}
-                onEditProduct={setEditingProduct}
-                onRemoveFromToBuy={handleRemoveFromToBuy}
-                onClearPurchased={handleClearPurchased}
-                onNavigate={setActiveTab}
+                produtos={mercadoProdutos}
+                onToggleBought={(prod) => handleToggleBought(prod, 'mercado')}
+                onEditProduct={(produto) =>
+                  setEditingTarget({ produto, scope: 'mercado' })
+                }
+                onRequestRemoveFromToBuy={(prod) =>
+                  requestRemoveFromToBuy(prod, 'mercado')
+                }
+                onClearPurchased={() => handleClearPurchased('mercado')}
+                onGoToList={() => setActiveTab('lista')}
+              />
+            )}
+
+            {activeTab === 'cota-cafe' && (
+              <CotaCafeView
+                produtos={cafeProdutos}
+                knownMarkets={knownMarkets}
+                onAddProduct={(payload) => handleAddProduct(payload, 'cafe')}
+                onToggleNeedsBuy={(prod) => handleToggleNeedsBuy(prod, 'cafe')}
+                onToggleBought={(prod) => handleToggleBought(prod, 'cafe')}
+                onEditProduct={(produto) =>
+                  setEditingTarget({ produto, scope: 'cafe' })
+                }
+                onRequestDeleteProduct={(prod) =>
+                  requestDeleteProduct(prod, 'cafe')
+                }
+                onRequestRemoveFromToBuy={(prod) =>
+                  requestRemoveFromToBuy(prod, 'cafe')
+                }
+                onClearPurchased={() => handleClearPurchased('cafe')}
               />
             )}
           </>
         )}
       </main>
 
+      <Footer />
+
       <EditProductModal
-        produto={editingProduct}
+        produto={editingTarget?.produto ?? null}
         knownMarkets={knownMarkets}
-        onClose={() => setEditingProduct(null)}
+        onClose={() => setEditingTarget(null)}
         onSave={handleSaveEdit}
+      />
+
+      <ConfirmModal
+        confirmState={confirmModal}
+        onClose={() => setConfirmModal(null)}
       />
 
       <AlertModal
